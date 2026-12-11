@@ -1,0 +1,1 @@
+export const CONFIG={"id": "astroexpress", "host": "astroexpress.balagan.live", "label": "Astro Express", "hours": 96, "ranking": true, "prizes": [50, 47, 44, 42, 39, 36, 33, 31, 28, 25], "every": 50, "milestone": 10, "hvmReward": 0, "fees": {"solo": 0, "hvm": 0}, "summary": "Solo free \u00b7 10 tokens / 50 consecutive sectors \u00b7 HVM free, no rewards"};

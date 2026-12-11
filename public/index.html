@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Astro-Express: Sky-Rail Runner</title>
+
+
+<style>
+  html,body{margin:0;padding:0;overflow:hidden;background:#05010f;height:100%;touch-action:none;
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none;}
+  #c{display:block;width:100vw;height:100vh;}
+  .arcade{font-family:'Arial Black','Segoe UI',sans-serif;letter-spacing:.05em;text-shadow:0 2px 0 #000,0 0 12px rgba(140,80,255,.8);}
+  .badge{background:rgba(20,8,50,.72);border:2px solid #7c4dff;border-radius:12px;box-shadow:0 0 14px rgba(124,77,255,.55),inset 0 0 10px rgba(124,77,255,.25);}
+  .btn{transition:transform .06s ease, filter .15s;}
+  .btn:active{transform:scale(.92);filter:brightness(1.4);}
+  #zealBar{transition:width .12s linear;background:linear-gradient(90deg,#ffc857,#36e8ff,#b467ff);}
+  .menuCard{background:linear-gradient(160deg,rgba(30,10,70,.92),rgba(60,15,110,.88));
+    border:3px solid #b388ff;border-radius:22px;box-shadow:0 0 40px rgba(179,136,255,.45),inset 0 0 30px rgba(120,60,220,.25);}
+  .modeBtn{background:linear-gradient(180deg,#5e35b1,#311b92);border:2px solid #b388ff;border-radius:14px;}
+  .modeBtn:hover{filter:brightness(1.25);}
+  .modeBtn:focus-visible,.btn:focus-visible{outline:3px solid #fff176;outline-offset:3px;}
+  #toast{transition:opacity .3s;}
+  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  .floaty{animation:floaty 2.6s ease-in-out infinite;}
+</style>
+<link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/tailwind.css"><link rel="stylesheet" href="/account.css"></head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- ===== HUD ===== -->
+<div id="hud" class="hidden fixed inset-0 pointer-events-none z-10">
+  <div class="absolute top-2 left-2 flex flex-col gap-1.5">
+    <div class="badge px-3 py-1 text-cyan-200 arcade text-sm">DIST <span id="hDist" class="text-white">0</span>m</div>
+    <div class="badge px-3 py-1 text-yellow-200 arcade text-sm"><span id="hCoins">0</span> ✦</div>
+    <div class="badge px-3 py-1 text-fuchsia-300 arcade text-sm">MULT <span id="hMult" class="text-white">x1</span></div>
+    <div id="hSector" class="badge px-3 py-1 text-emerald-200 arcade text-sm">SECTOR 1</div>
+    <div class="badge px-3 py-1 text-violet-200 arcade text-xs">BEST <span id="hBest" class="text-white">0</span>m</div>
+  </div>
+  <div class="absolute top-2 right-2 flex flex-col items-end gap-1.5">
+    <div id="hStandings" class="badge px-3 py-1 text-white arcade text-xs hidden"></div>
+    <div class="badge px-4 py-2 w-44">
+      <div class="text-cyan-200 arcade text-xs mb-1">✧ STAR MAGNET <span id="hZealPct">0%</span></div>
+      <div class="w-full h-3 rounded bg-black/60 border border-amber-400/60 overflow-hidden">
+        <div id="zealBar" class="h-full" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="absolute top-1/4 left-1/2 -translate-x-1/2 arcade text-2xl text-white opacity-0"></div>
+</div>
+
+<!-- ===== Touch controls ===== -->
+<div id="touchUI" class="hidden fixed bottom-3 inset-x-0 z-20 flex justify-between items-end px-3 pointer-events-none">
+  <div class="flex gap-2 pointer-events-auto">
+    <button id="tLeft"  class="btn badge arcade text-white text-2xl w-16 h-16">◀</button>
+    <button id="tRight" class="btn badge arcade text-white text-2xl w-16 h-16">▶</button>
+  </div>
+  <div class="flex flex-col items-center gap-2 pointer-events-auto">
+    <button id="tBoost" class="btn badge arcade text-cyan-200 text-xs w-20 h-12">MAGNET</button>
+    <button id="tPulse" class="btn badge arcade text-cyan-300 text-xs w-20 h-12">PULSE</button>
+  </div>
+  <div class="flex flex-col gap-2 pointer-events-auto">
+    <button id="tCam"   class="btn badge arcade text-white text-xs w-16 h-10">CAM</button>
+    <button id="tMenu"  class="btn badge arcade text-white text-xs w-16 h-10">PAUSE</button>
+  </div>
+</div>
+
+<!-- ===== Menu ===== -->
+<div id="menu" class="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4">
+  <div class="menuCard max-w-md w-full p-6 text-center floaty">
+    <h1 class="arcade text-3xl sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-fuchsia-300 to-amber-200 mb-1">ASTRO-EXPRESS</h1><p class="economy">Solo free · 10 tokens / 50 consecutive sectors · HVM free, no rewards</p>
+    <p class="arcade text-violet-300 text-sm mb-4">SKY-RAIL RUNNER</p>
+    <div class="flex flex-col gap-3 mb-4">
+      <button id="mSolo" class="modeBtn btn arcade text-white py-3">🚀 SOLO · ENDLESS SECTORS</button>
+      <button id="mBot"  class="modeBtn btn arcade text-white py-3">🤖 VS RAIL-BOT 9000 · SPRINT 2500m</button>
+      <p class="arcade text-amber-200 text-xs mb-3">PERSONAL BEST · <span id="mBest">0</span>m</p>
+    <p class="text-violet-200/80 text-xs leading-relaxed">
+      A/D or ←/→: rail · Space: pulse · W/↑: magnet · C: camera · P/Esc: pause<br>
+      Touch: swipe to shift, swipe up for magnet; tap to pulse.<br>Shift into a broken rail to repair it. Three impacts in ten seconds ends your run.
+    </p>
+  </div>
+</div>
+
+<!-- ===== End screen ===== -->
+<div id="endScr" class="hidden fixed inset-0 z-30 flex items-center justify-center bg-black/60 p-4">
+  <div class="menuCard max-w-sm w-full p-6 text-center">
+    <h2 id="endTitle" class="arcade text-2xl text-amber-300 mb-2">RUN OVER</h2>
+    <p id="endDetail" class="text-white arcade text-sm mb-4 whitespace-pre-line"></p>
+    <button id="endMenu" class="modeBtn btn arcade text-white py-3 w-full">BACK TO MENU</button>
+  </div>
+</div>
+
+<!-- ===== Pause screen ===== -->
+<div id="pauseScr" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4">
+  <div class="menuCard max-w-sm w-full p-6 text-center">
+    <h2 class="arcade text-3xl text-cyan-200 mb-2">PAUSED</h2>
+    <p class="text-violet-200 text-sm mb-5">Your train is stopped. Resume when ready.</p>
+    <div class="flex flex-col gap-3">
+      <button id="resumeBtn" class="modeBtn btn arcade text-white py-3 w-full">RESUME RUN</button>
+      <button id="pauseMenuBtn" class="badge btn arcade text-white py-3 w-full">BACK TO DEPOT</button>
+    </div>
+  </div>
+</div>
+
+
+<script src="/vendor/three.min.js"></script><script type="module" src="/account.js"></script><script type="module" src="/engine.js?v=c15aa95f8554"></script></body>
+</html>
