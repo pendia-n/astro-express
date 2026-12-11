@@ -6,14 +6,16 @@ const redirect=(url,cookies=[])=>{const h=new Headers({Location:url,'Cache-Contr
 const safePath=value=>typeof value==='string'&&value.startsWith('/')&&!value.startsWith('//')&&!/[\\\x00-\x1f\x7f]/.test(value)?new URL(value,'https://game.invalid').pathname+new URL(value,'https://game.invalid').search+new URL(value,'https://game.invalid').hash:'/';
 async function auth(request,env){
  const url=new URL(request.url);if(request.method!=='GET')return null
- if(url.pathname==='/auth/start'){
+ if(url.pathname==='/auth/start'||url.pathname==='/auth/restore'){
+  const next=safePath(url.searchParams.get('next'));if(await gameUser(request,env))return redirect(next);
   const verifier=random(32),state=random(16),challenge=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))))
-  const query=new URLSearchParams({game:GAME,challenge,state});const next=safePath(url.searchParams.get('next'))
+  const query=new URLSearchParams({game:GAME,challenge,state});if(url.pathname==='/auth/restore')query.set('prompt','none')
   return redirect(HUB+'/api/authorize?'+query,[PENDING+'='+encodeURIComponent(JSON.stringify({verifier,state,next}))+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=900'])
  }
  if(url.pathname!=='/auth/callback')return null
  let pending;try{pending=JSON.parse(decodeURIComponent(cookie(request,PENDING)||'null'))}catch{pending=null}
- const code=url.searchParams.get('code');if(!pending||!code||pending.state!==url.searchParams.get('state'))return new Response('Sign-in expired. Return to Astro Express and sign in again.',{status:400})
+ const code=url.searchParams.get('code');if(pending&&pending.state===url.searchParams.get('state')&&url.searchParams.get('guest')==='1')return redirect(safePath(pending.next),[PENDING+'=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0']);
+ if(!pending||!code||pending.state!==url.searchParams.get('state'))return new Response('Sign-in expired. Return to Astro Express and sign in again.',{status:400})
  const exchange=await env.BALAGAN.fetch(new Request(HUB+'/api/exchange',{method:'POST',headers:{'X-Balagan-Game':GAME,'X-Balagan-Code':code,'X-Balagan-Proof':pending.verifier}}))
  if(!exchange.ok)return new Response('Sign-in expired. Return to Astro Express and sign in again.',{status:401})
  const data=await exchange.json();if(typeof data.token!=='string'||!Number.isSafeInteger(data.expiresAt))return new Response('Could not verify sign-in.',{status:502})

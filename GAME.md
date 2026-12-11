@@ -44,6 +44,13 @@ Both modes cost zero. Signed-in solo earns **10 tokens per 50 consecutive sector
 
 Exact ranking prizes, places 1–10: **50, 47, 44, 42, 39, 36, 33, 31, 28, 25 tokens**.
 
+## Session persistence update
+
+- A valid game session returns directly to the requested page without repeating hub authorization.
+- The first guest load per tab performs one top-level silent hub check. An existing hub session signs the game in without a password form; a true guest returns to the game without a login prompt. A per-tab guard prevents restore loops.
+- Back/forward restoration and returning to a menu refresh account status instead of keeping a stale guest label.
+- All session cookies remain host-scoped, Secure, HttpOnly and SameSite=Lax; no shared-domain credential cookie is introduced.
+
 ## Accounts, entry and wallet lifecycle
 
 - Use **Sign in** to complete Balagan's proof-bound authorization handoff. Session cookies are Secure, HttpOnly and host-scoped. The account name is shown after `/api/me` confirms it.
