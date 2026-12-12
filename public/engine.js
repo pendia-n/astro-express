@@ -403,6 +403,7 @@ let bestDist=0;
 try{bestDist=Math.max(0,Number(localStorage.getItem('astroExpressBest')||0)||0);}catch(e){}
 $('mBest').textContent=Math.floor(bestDist);
 let players=[];          // player objects
+window.astroDistance=()=>Math.floor(players[0]?.dist||0);
 let camMode=0;           // 0 chase, 1 fpv
 let modeTarget=Infinity; // distance goal per mode
 let hvhCount=2;
@@ -480,7 +481,7 @@ async function startGame(mode,count){
 }
 
 function endGame(title,detail){
-  Arcade.end("death");Arcade.setMenu(true);
+  Arcade.end("death",window.astroDistance());Arcade.setMenu(true);
   if(state===MODE.MENU)return;
   state=MODE.MENU;
   $('endTitle').textContent=title;
@@ -833,7 +834,7 @@ function resumeGame(){
   state=resumeMode;Arcade.setMenu(false);$('pauseScr').classList.add('hidden');$('touchUI').classList.remove('hidden');
 }
 function backToMenu(){
-  Arcade.end("quit");Arcade.setMenu(true);
+  Arcade.end("quit",window.astroDistance());Arcade.setMenu(true);
   state=MODE.MENU;
   $('endScr').classList.add('hidden');$('pauseScr').classList.add('hidden');
   $('menu').classList.remove('hidden');$('hud').classList.add('hidden');$('touchUI').classList.add('hidden');

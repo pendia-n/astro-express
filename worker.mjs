@@ -1,12 +1,15 @@
 import {auth,gameUser} from './auth.mjs';
 import {CONFIG as C} from './config.mjs';
-import {periodOf,periodEnd,rankRows,minimumRoundMs,validStats} from './rules.mjs';
+import {periodOf,periodEnd,compare,rankRows,minimumRoundMs,validStats} from './rules.mjs';
 const json=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
 const wallet=(env,path,body)=>env.BALAGAN_WALLET.fetch('https://wallet.internal/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:C.id,...body})});
 export class Arcade{
  constructor(state,env){this.state=state;this.env=env;this.sql=state.storage.sql;state.blockConcurrencyWhile(async()=>{
  this.sql.exec(`CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,user_id TEXT,username TEXT,mode TEXT,period INTEGER,level INTEGER,cleared INTEGER DEFAULT 0,score INTEGER DEFAULT 0,kills INTEGER DEFAULT 0,started INTEGER,round_started INTEGER,duration INTEGER,closed INTEGER DEFAULT 0,reason TEXT)`);
  this.sql.exec(`CREATE TABLE IF NOT EXISTS scores(period INTEGER,user_id TEXT,username TEXT,run_id TEXT,cleared INTEGER,score INTEGER,kills INTEGER,PRIMARY KEY(period,user_id))`);
+ if(!this.sql.exec('PRAGMA table_info(scores)').toArray().some(col=>col.name==='distance')){
+  this.sql.exec('ALTER TABLE scores ADD COLUMN distance INTEGER');
+ }
  this.sql.exec(`CREATE TABLE IF NOT EXISTS payments(key TEXT PRIMARY KEY,user_id TEXT,amount INTEGER,paid INTEGER DEFAULT 0)`);
  this.sql.exec(`CREATE TABLE IF NOT EXISTS periods(id INTEGER PRIMARY KEY,settled INTEGER DEFAULT 0)`);
  });}
@@ -27,7 +30,20 @@ export class Arcade{
  this.sql.exec('INSERT INTO runs(id,user_id,username,mode,period,level,started,round_started,duration) VALUES(?,?,?,?,?,?,?,?,?)',id,u.id,u.username,b.mode,period,b.level,now,now,b.duration||180);this.sql.exec('INSERT OR IGNORE INTO periods(id) VALUES(?)',period);
  return json({id,level:b.level,cost:C.fees[b.mode],endsAt:C.ranking?periodEnd(period):null});}
  const run=this.sql.exec('SELECT * FROM runs WHERE id=? AND user_id=?',b.id,u.id).toArray()[0];if(!run)return json({error:'Run not found'},404);
- if(b.action==='end'){if(!run.closed)this.sql.exec('UPDATE runs SET closed=1,reason=? WHERE id=?',['death','quit','completed'].includes(b.reason)?b.reason:'quit',run.id);await this.pay();return json({ok:true})}
+ const saveBest=(cleared,score,kills,distance)=>{
+  if(run.mode!=='solo'||run.period!==period||distance<=0)return;
+  const best=this.sql.exec('SELECT * FROM scores WHERE period=? AND user_id=?',period,u.id).toArray()[0];
+  if(best && compare({cleared,score,kills,distance},best)>=0)return;
+  this.sql.exec('INSERT OR REPLACE INTO scores(period,user_id,username,run_id,cleared,score,kills,distance) VALUES(?,?,?,?,?,?,?,?)',period,u.id,u.username,run.id,cleared,score,kills,distance);
+ };
+ if(b.action==='end'){
+  if(!run.closed){
+   const distance=Number.isSafeInteger(b.distance)?Math.min(b.distance,run.cleared*1000+999,Math.ceil((now-run.started)/1000*(75+10*Math.log2(run.level+1)))):0;
+   saveBest(run.cleared,run.score,run.kills,Math.max(run.cleared*1000,distance));
+   this.sql.exec('UPDATE runs SET closed=1,reason=? WHERE id=?',b.reason==='death'?'death':'quit',run.id);
+  }
+  await this.pay();return json({ok:true});
+ }
  if(b.action!=='clear')return json({error:'Unknown action'},400);
  if(b.level===run.level-1)return json({ok:true,duplicate:true,cleared:run.cleared});
  if(run.closed||now-run.started>7*86400000)return json({error:'This attempt has ended'},409);
@@ -39,7 +55,7 @@ export class Arcade{
  const milestone=run.mode==='solo'&&cleared%C.every===0?C.milestone:run.mode==='hvm'&&final?C.hvmReward:0;
  this.state.storage.transactionSync(()=>{
  this.sql.exec('UPDATE runs SET level=?,cleared=?,score=?,kills=?,round_started=?,closed=?,reason=? WHERE id=?',run.level+1,cleared,score,kills,now,final?1:0,final?'completed':null,run.id);
- if(C.ranking&&run.mode==='solo'&&period===run.period){const result={user_id:u.id,username:u.username,run_id:run.id,cleared,score,kills},best=this.sql.exec('SELECT * FROM scores WHERE period=? AND user_id=?',period,u.id).toArray()[0];if(!best||rankRows([result,best])[0]===result)this.sql.exec('INSERT INTO scores(period,user_id,username,run_id,cleared,score,kills) VALUES(?,?,?,?,?,?,?) ON CONFLICT(period,user_id) DO UPDATE SET username=excluded.username,run_id=excluded.run_id,cleared=excluded.cleared,score=excluded.score,kills=excluded.kills',period,u.id,u.username,run.id,cleared,score,kills)}
+ saveBest(cleared,score,kills,cleared*1000);
  if(milestone)this.sql.exec('INSERT OR IGNORE INTO payments(key,user_id,amount) VALUES(?,?,?)',`${run.mode==='solo'?'milestone':'win'}:${run.id}:${cleared}`,u.id,milestone);
  });await this.pay();const pending=this.sql.exec('SELECT COUNT(*) AS n FROM payments WHERE user_id=? AND paid=0',u.id).toArray()[0].n;return json({ok:true,cleared,reward:milestone,pending:pending>0,finished:final});
  });}
