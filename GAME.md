@@ -109,3 +109,13 @@ Automated tests cover period boundaries, prizes/ties, ordered clears, early comp
 Playwright desktop/mobile checks exercise the actual renderer and controls with **account API fixtures**, so no real account is charged for screenshot capture. These checks do not constitute a real-money purchase or a complete long campaign payout test.
 
 **Anti-cheat limitation:** the Worker validates identity, ownership, ordering, elapsed time, fee and payout idempotency, but does not replay the full browser simulation. Kills, score and victory are still browser-reported. A modified client can forge outcomes after satisfying timing checks. This release must not be described as authoritative combat verification or cheat-proof paid competition. Full server simulation or deterministic input replay is a future integrity improvement.
+
+### Quick Race
+Players join a three-second matchmaking window. Five seats launch immediately.
+With one player the game starts the standard Rail-Bot sprint. Two, three,
+four and five racers get four, five, six and six rails respectively.
+Live sprints share a course seed and 2,500 m goal. Trains can pass through
+one another. Each player encounters their own copy of the pickups and hazards.
+P/Esc or Quit leaves a live heat. Disconnects count as DNF. Sprint standings
+are casual, based on client progress with server bounds and finish timestamps.
+They never award tokens or enter the solo ranking.

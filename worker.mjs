@@ -1,3 +1,4 @@
+export {Sprint} from './sprint.mjs';
 import {auth,gameUser} from './auth.mjs';
 import {CONFIG as C} from './config.mjs';
 import {periodOf,periodEnd,compare,rankRows,minimumRoundMs,validStats} from './rules.mjs';
@@ -61,4 +62,8 @@ export class Arcade{
  });}
 }
 const rpc=(env,data)=>env.ARCADE.get(env.ARCADE.idFromName(C.id+'-v1')).fetch('https://arcade.internal/',{method:'POST',body:JSON.stringify(data)});
-export default{async scheduled(c,env,ctx){ctx.waitUntil(rpc(env,{action:'settle'}))},async fetch(request,env){try{const url=new URL(request.url);const a=await auth(request,env);if(a)return a;if(url.pathname==='/api/me')return json({user:await gameUser(request,env),game:C});if(url.pathname==='/api/rankings'&&request.method==='GET')return rpc(env,{action:'board',period:url.searchParams.has('period')?Number(url.searchParams.get('period')):undefined});if(url.pathname.startsWith('/api/runs/')){if(request.method!=='POST')return json({error:'Method'},405);if(request.headers.get('Origin')!==url.origin)return json({error:'Origin'},403);const user=await gameUser(request,env);if(!user)return json({error:'Sign in with Balagan'},401);const body=await request.json();if(JSON.stringify(body).length>4096)return json({error:'Payload'},413);return rpc(env,{...body,user,action:url.pathname.split('/').at(-1)})}if(url.pathname.startsWith('/api/'))return json({error:'Not found'},404);return env.ASSETS.fetch(request)}catch{return json({error:'Service temporarily unavailable. Retry.'},503)}}};
+export default{async scheduled(c,env,ctx){ctx.waitUntil(rpc(env,{action:'settle'}))},async fetch(request,env){try{const url=new URL(request.url);if(url.pathname==='/api/sprint'){
+ if(request.headers.get('Origin')!==url.origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('WebSocket required',{status:403})
+ return env.SPRINT.get(env.SPRINT.idFromName('quick')).fetch(request)
+}
+const a=await auth(request,env);if(a)return a;if(url.pathname==='/api/me')return json({user:await gameUser(request,env),game:C});if(url.pathname==='/api/rankings'&&request.method==='GET')return rpc(env,{action:'board',period:url.searchParams.has('period')?Number(url.searchParams.get('period')):undefined});if(url.pathname.startsWith('/api/runs/')){if(request.method!=='POST')return json({error:'Method'},405);if(request.headers.get('Origin')!==url.origin)return json({error:'Origin'},403);const user=await gameUser(request,env);if(!user)return json({error:'Sign in with Balagan'},401);const body=await request.json();if(JSON.stringify(body).length>4096)return json({error:'Payload'},413);return rpc(env,{...body,user,action:url.pathname.split('/').at(-1)})}if(url.pathname.startsWith('/api/'))return json({error:'Not found'},404);return env.ASSETS.fetch(request)}catch{return json({error:'Service temporarily unavailable. Retry.'},503)}}};

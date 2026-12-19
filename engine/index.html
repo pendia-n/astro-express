@@ -24,7 +24,11 @@
   @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
   .floaty{animation:floaty 2.6s ease-in-out infinite;}
 </style>
-<link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/tailwind.css"><link rel="stylesheet" href="/account.css"></head>
+<link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/tailwind.css"><link rel="stylesheet" href="/account.css"><style>
+#menu{overflow-y:auto;align-items:safe center;padding-block:64px}
+#mHvh{background:linear-gradient(110deg,#007471,#0758a3);border:1px solid #65fff5}
+@media(max-height:650px){#menu .menuCard{padding:10px;animation:none}#menu button{padding:7px}#menu .gap-3{gap:5px}}
+</style></head>
 <body>
 <canvas id="c"></canvas>
 
@@ -72,10 +76,12 @@
     <p class="arcade text-violet-300 text-sm mb-4">SKY-RAIL RUNNER</p>
     <div class="flex flex-col gap-3 mb-4">
       <button id="mSolo" class="modeBtn btn arcade text-white py-3">🚀 SOLO · ENDLESS SECTORS</button>
+      <button id="mHvh" class="modeBtn btn arcade text-white py-3">QUICK RACE · 2–5 PLAYERS</button>
+      <small id="queueNote" style="color:#a7f6ff">3s to match · Rail-Bot if alone · Unranked</small>
       <button id="mBot"  class="modeBtn btn arcade text-white py-3">🤖 VS RAIL-BOT 9000 · SPRINT 2500m</button>
       <p class="arcade text-amber-200 text-xs mb-3">PERSONAL BEST · <span id="mBest">0</span>m</p>
     <p class="text-violet-200/80 text-xs leading-relaxed">
-      A/D or ←/→: rail · Space: pulse · W/↑: magnet · C: camera · P/Esc: pause<br>
+      A/D or ←/→: rail · Space: pulse · W/↑: magnet · C: camera · P/Esc: pause (quit in Quick Race)<br>
       Touch: swipe to shift, swipe up for magnet; tap to pulse.<br>Shift into a broken rail to repair it. Three impacts in ten seconds ends your run.
     </p>
   </div>

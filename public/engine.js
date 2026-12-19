@@ -1,4 +1,4 @@
-function disposeObject(object){scene.remove(object);object.traverse(o=>{o.geometry?.dispose();if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!Object.values(MAT).includes(m))m.dispose()}}});}
+function disposeObject(object){scene.remove(object);object.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!Object.values(MAT).includes(m))m.dispose()}}});}
 
 'use strict';
 /* ============================================================
@@ -162,9 +162,17 @@ function makeTrain(color1,color2,accent){
     box(2.02,.34,3.7,dark,0,.52,cz);
     box(2.02,1.28,3.5,coachMat,0,1.2,cz);
     box(1.9,.2,3.35,dark,0,1.95,cz);
+    for(const side of [-1,1])box(.065,.065,3.2,trim,side*.88,2.06,cz)
+    for(const offset of [-.9,.9]){
+      box(1.12,.1,.76,coachMat,0,2.08,cz+offset)
+      for(let j=-1;j<=1;j++)box(.86,.03,.075,dark,0,2.14,cz+offset+j*.19)
+    }
     if(i===1){
       const tailLamp=new THREE.MeshBasicMaterial({color:0xff466e});
       box(1.72,.78,.07,dark,0,1.28,cz+1.78);
+      box(.59,.48,.08,glass,0,1.32,cz+1.82)
+      box(1.65,.065,.09,trim,0,.98,cz+1.82)
+      for(const side of [-1,1])box(.16,.18,.09,tailLamp,.66*side,1.27,cz+1.83)
       box(.28,.17,.06,tailLamp,-.55,1.55,cz+1.83);box(.28,.17,.06,tailLamp,.55,1.55,cz+1.83);
     }
     box(2.05,.12,3.25,trim,0,.69,cz);
@@ -183,6 +191,8 @@ function makeTrain(color1,color2,accent){
   const fieldMat=new THREE.MeshBasicMaterial({color:0x35dfff,transparent:true,opacity:.3,wireframe:true,depthWrite:false});
   const ring1=new THREE.Mesh(new THREE.TorusGeometry(3.5,.045,6,48),fieldMat);ring1.rotation.x=Math.PI/2;ring1.position.set(0,.85,1.3);field.add(ring1);
   const ring2=new THREE.Mesh(new THREE.TorusGeometry(2.7,.05,6,48),fieldMat.clone());ring2.rotation.y=Math.PI/2;ring2.position.set(0,1.35,-.2);field.add(ring2);
+  const pulse=new THREE.Mesh(new THREE.TorusGeometry(1,.045,6,40),new THREE.MeshBasicMaterial({color:0xffe569,transparent:true,depthWrite:false}))
+  pulse.rotation.x=Math.PI/2;pulse.position.set(0,.42,7);pulse.visible=false;g.add(pulse);g.userData.pickup=pulse
   g.add(field);g.userData.magnetField=field;
   return g;
 }
@@ -270,6 +280,7 @@ function buildChunk(z){
   if(magenta.length)g.add(new THREE.Mesh(makeTrackLineBundle(z,magenta,-.105,.055),MAT.edgeGlow));
   const edgeOff=fullWidth/2-.1;
   g.add(new THREE.Mesh(makeTrackLineBundle(z,[-edgeOff,edgeOff],.18,.56),MAT.edgeWall));
+  addDistrict(g,z,edgeOff)
   // Cross ties / paving ribs follow local track heading, so turns never shear at seams.
   for(let t=1.6;t<CHUNK_LEN;t+=2.8){
     const zz=z-t,cx=trackCenterX(zz),cy=trackCenterY(zz),slope=trackCenterX(zz-1)-trackCenterX(zz+1);
@@ -406,7 +417,7 @@ let players=[];          // player objects
 window.astroDistance=()=>Math.floor(players[0]?.dist||0);
 let camMode=0;           // 0 chase, 1 fpv
 let modeTarget=Infinity; // distance goal per mode
-let hvhCount=2;
+
 
 function makePlayer(idx,total,isBot){
   const colors=[['#26c6da','#01579b',0x26c6da],['#ff7043','#bf360c',0xff7043],
@@ -433,22 +444,23 @@ function toast(msg,color){
   clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity=0,900);
 }
 
-async function startGame(mode,count){
-  if(!await Arcade.start(mode===MODE.SOLO?"solo":"hvm"))return;
+async function startGame(mode,count,ready=false){
+  if(!ready&&!await Arcade.start(mode===MODE.SOLO?"solo":"hvm"))return;
   Arcade.setMenu(false);
   // cleanup old
   for(const c of chunks)disposeObject(c.group);
   chunks=[];
   for(const p of players){scene.remove(p.mesh);for(const pu of p.pulses)disposeObject(pu.mesh);}
   players=[];
-  srand((Date.now()%100000)|1);
+  srand(mode===MODE.HVH?courseSeed:(Date.now()%100000)|1);
   modeTarget=Infinity;
   if(mode===MODE.SOLO){railCount=3;modeTarget=Infinity;}
   if(mode===MODE.BOT){railCount=3;modeTarget=2500;}
   if(mode===MODE.HVH){
-    railCount=count<=2?3:count===3?4:count===4?6:count===5?8:count===6?10:count===7?12:14;
-    modeTarget=5000;
+    railCount=Math.min(count+2,6)
+    modeTarget=2500
   }
+  $('tMenu').textContent=mode===MODE.HVH?'QUIT':'PAUSE'
   state=mode;
   nextSpawnZ=0;
   ensureChunks(-KEEP_AHEAD);
@@ -456,8 +468,7 @@ async function startGame(mode,count){
   const total=mode===MODE.HVH?count:mode===MODE.BOT?2:1;
   for(let i=0;i<total;i++){
     const isBot=mode===MODE.BOT&&i===1;
-    const autoPilot=mode===MODE.HVH&&i>=2; // deterministic script for extra seats (no AI)
-    const p=makePlayer(i,total,isBot||autoPilot);
+    const p=makePlayer(mode===MODE.HVH?(i+seat)%total:i,total,isBot);
     p.z=0;p.dist=0;
     if(mode===MODE.SOLO)p.maxMult=2;
     players.push(p);
@@ -466,7 +477,7 @@ async function startGame(mode,count){
   const startMinX=Math.min(...players.map(p=>p.x)),startMaxX=Math.max(...players.map(p=>p.x));
   const startX=(startMinX+startMaxX)/2,startZ=players.reduce((s,p)=>s+p.z,0)/players.length;
   const startSpread=Math.max(4,startMaxX-startMinX+6),startDist=clamp(startSpread+16,21,54);
-  camera.position.set(startX+2.8,trackCenterY(startZ)+9,startZ+startDist);
+  camera.position.set(players[0].x,trackCenterY(startZ)+6.8,startZ+(camera.aspect<.9?20:16.5));
   camera.lookAt(startX,trackCenterY(startZ)+1.4,startZ-22);
   camera.fov=clamp(68+startSpread*.32,72,84);camera.updateProjectionMatrix();
   $('menu').classList.add('hidden');
@@ -477,7 +488,7 @@ async function startGame(mode,count){
   updateStandings();
   if(mode===MODE.SOLO)toast('STARLINE EXPRESS · FULL THRUST!','#69f0ae');
   if(mode===MODE.BOT)toast('RACE START · KEEP YOUR TRACK!','#69f0ae');
-  if(mode===MODE.HVH)toast('RACE START · SAFE TRAIN SPACING ON','#69f0ae');
+  $('queueNote').textContent='3s to match · Rail-Bot if alone · Unranked';
 }
 
 function endGame(title,detail){
@@ -583,7 +594,7 @@ function botThink(p,dt){
 function collectCoin(p,co,isHuman){
   co.taken=true;co.mesh.visible=false;
   p.coins++;p.zeal=Math.min(100,p.zeal+4);p.mult=Math.min(p.mult+0.05,p.maxMult);
-  sfx.coin();if(state===MODE.HVH&&isHuman)maybeSendGate(p);
+  sfx.coin();if(p===players[0])p.flash=.38;
 }
 
 // ---------- collision helpers ----------
@@ -630,6 +641,9 @@ function updatePlayer(p,dt,isHuman){
   p.mesh.rotation.z=(p.targetX-p.x)*-0.08;
   p.mesh.rotation.y=-Math.atan2(trackCenterX(p.z-4)-trackCenterX(p.z+4),8)+(p.targetX-p.x)*-0.05;
   if(p.invuln>0)p.mesh.visible=Math.floor(t*14)%2===0;else p.mesh.visible=true;
+  const flash=p.mesh.userData.pickup
+  flash.visible=p.flash>0
+  if(flash.visible){p.flash=Math.max(0,p.flash-dt);flash.scale.setScalar(1.25+(.38-p.flash)*8);flash.material.opacity=p.flash/.38}
   const field=p.mesh.userData.magnetField;if(field){field.visible=p.magnetT>0;if(p.magnetT>0){field.rotation.y+=dt*1.8;field.rotation.z+=dt*.6;}}
 
   // pulses
@@ -714,25 +728,8 @@ function updatePlayer(p,dt,isHuman){
   if(p.dist>=modeTarget&&!p.finished){
     p.finished=true;p.finishTime=performance.now();
     if(players.every(q=>q.finished)||state===MODE.SOLO){
-      if(state!==MODE.SOLO)declareWinner();
+      if(state===MODE.BOT)declareWinner();
     }
-  }
-}
-
-function maybeSendGate(p){
-  // collecting coins in HvH can hurl a purple gate slowdown at a leading rival
-  if(rnd()<.35){
-    const rivals=players.filter(q=>q!==p&&!q.finished);
-    if(!rivals.length)return;
-    const lead=rivals.reduce((a,b)=>a.dist>b.dist?a:b);
-    const fake={group:new THREE.Group(),obstacles:[],coins:[],gates:[]};
-    spawnGate(fake,lead.lane,lead.z-60);
-    scene.add(fake.group);
-    // attach to nearest chunk for lifecycle
-    let best=chunks[0],bd=1e9;
-    for(const c of chunks){const d=Math.abs(c.z-(lead.z-60));if(d<bd){bd=d;best=c;}}
-    if(best)best.gates.push(fake.gates[0]);
-    toast('GATE SENT → P'+(lead.idx+1),'#b968ff');
   }
 }
 
@@ -772,25 +769,25 @@ function resolvePlayerTraffic(){
 // ---------- camera ----------
 function updateCamera(dt){
   if(!players.length)return;
-  // frame all players: find extents
+  // Follow the driver even when opponents fall behind.
   let minX=1e9,maxX=-1e9,avgZ=0;
   for(const p of players){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);avgZ+=p.z;}
-  avgZ/=players.length;
+  avgZ=players[0].z;minX=maxX=players[0].x;
   const spreadX=Math.max(4,maxX-minX+6);
-  const dist=clamp(spreadX*1.0+16,21,54);
+  const dist=camera.aspect<.9?20:16.5;
   const shake=cameraShake>0?(Math.random()-.5)*cameraShake:0;
   if(cameraShake>0)cameraShake-=dt*1.8;
   const p0=players[0];
-  const wantX=camMode?p0.x+shake+1.8:(minX+maxX)/2+shake+2.8;
-  const wantY=camMode?trackCenterY(p0.z)+2.5:trackCenterY(avgZ)+9.0;
+  const wantX=camMode?p0.x+shake+1.8:p0.x*.76+trackCenterX(avgZ-18)*.24+shake;
+  const wantY=camMode?trackCenterY(p0.z)+2.5:trackCenterY(avgZ)+6.8;
   const wantZ=camMode?p0.z-2.2:avgZ+dist;
   camera.position.x=lerp(camera.position.x,wantX,dt*5);
   camera.position.y=lerp(camera.position.y,wantY,dt*5);
   camera.position.z=lerp(camera.position.z,wantZ,dt*5);
   if(camMode)camera.lookAt(p0.x,trackCenterY(p0.z)+1.7,p0.z-30);
-  else camera.lookAt((minX+maxX)/2,trackCenterY(avgZ)+1.4,avgZ-22);
+  else camera.lookAt(p0.x*.58+trackCenterX(avgZ-26)*.42,trackCenterY(avgZ-10)+1.2,avgZ-14);
   const avgSpeed=players.reduce((s,p)=>s+p.speed,0)/players.length;
-  camera.fov=lerp(camera.fov,camMode?80:clamp(68+spreadX*.32+avgSpeed*.08,72,84),dt*3);
+  camera.fov=lerp(camera.fov,camMode?80:clamp(60+avgSpeed*.12,61,75),dt*3);
   camera.updateProjectionMatrix();
 }
 
@@ -818,13 +815,14 @@ function updateStandings(){
   $('hStandings').classList.remove('hidden');
   const ranked=[...players].sort((a,b)=>(a.dnf?1:0)-(b.dnf?1:0)||b.dist-a.dist);
   $('hStandings').innerHTML=ranked.map(q=>
-    '<div style="color:'+(q.idx===0?'#69f0ae':'#fff')+'">P'+(q.idx+1)+(q.isBot?'🤖':'')+' · '+Math.floor(q.dist)+'m'+(q.dnf?' · DNF':q.finished?' ✅':'')+'</div>'
+    '<div style="color:'+(q===players[0]?'#69f0ae':'#fff')+'">P'+(q.idx+1)+(q.isBot?'🤖':'')+' · '+Math.floor(q.dist)+'m'+(q.dnf?' · DNF':q.finished?' ✅':'')+'</div>'
   ).join('');
 }
 
 // ---------- input ----------
 function toggleCam(){camMode^=1;}
 function pauseGame(){
+  if(state===MODE.HVH){backToMenu();return}
   if(state!==MODE.SOLO&&state!==MODE.BOT&&state!==MODE.HVH)return;
   resumeMode=state;state=MODE.PAUSED;Arcade.setMenu(true);
   $('pauseScr').classList.remove('hidden');$('touchUI').classList.add('hidden');
@@ -834,6 +832,7 @@ function resumeGame(){
   state=resumeMode;Arcade.setMenu(false);$('pauseScr').classList.add('hidden');$('touchUI').classList.remove('hidden');
 }
 function backToMenu(){
+  socket?.close();socket=null;
   Arcade.end("quit",window.astroDistance());Arcade.setMenu(true);
   state=MODE.MENU;
   $('endScr').classList.add('hidden');$('pauseScr').classList.add('hidden');
@@ -857,10 +856,10 @@ addEventListener('keydown',e=>{
     case 'ArrowUp':case 'KeyW':tryBoost(p1);e.preventDefault();break;
     case 'KeyC':toggleCam();break;
     // player 2
-    case 'KeyJ':if(players[1])shiftLane(players[1],-1);break;
-    case 'KeyL':if(players[1])shiftLane(players[1],1);break;
-    case 'KeyK':if(players[1])firePulse(players[1]);break;
-    case 'KeyI':if(players[1])tryBoost(players[1]);break;
+    case 'KeyJ':if(state===MODE.BOT&&players[1])shiftLane(players[1],-1);break;
+    case 'KeyL':if(state===MODE.BOT&&players[1])shiftLane(players[1],1);break;
+    case 'KeyK':if(state===MODE.BOT&&players[1])firePulse(players[1]);break;
+    case 'KeyI':if(state===MODE.BOT&&players[1])tryBoost(players[1]);break;
   }
 });
 
@@ -896,9 +895,70 @@ $('pauseMenuBtn').addEventListener('click',backToMenu);
 // menu wiring
 $('mSolo').addEventListener('click',()=>{ac();startGame(MODE.SOLO);});
 $('mBot').addEventListener('click',()=>{ac();startGame(MODE.BOT);});
-document.getElementById('mHvh')?.addEventListener('click',()=>{ac();startGame(MODE.HVH,hvhCount);});
-document.getElementById('pMinus')?.addEventListener('click',()=>{hvhCount=Math.max(2,hvhCount-1);$('pCount').textContent=hvhCount;});
-document.getElementById('pPlus')?.addEventListener('click',()=>{hvhCount=Math.min(8,hvhCount+1);$('pCount').textContent=hvhCount;});
+let socket,seat,courseSeed,goAt,lastPacket,queued=false
+function queueUI(active){
+  queued=active
+  for(const id of ['mSolo','mBot','mHvh'])$(id).disabled=active
+  $('mHvh').textContent=active?'FINDING RACERS…':'QUICK RACE · 2–5 PLAYERS'
+}
+async function quickRace(){
+  if(queued)return
+  ac()
+  queueUI(true)
+  if(!ready&&!await Arcade.start('hvm')){queueUI(false);return}
+  const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/sprint')
+  const timer=setTimeout(()=>ws.close(),9000)
+  ws.onclose=()=>{
+    clearTimeout(timer)
+    if(socket!==ws)return
+    socket=null
+    if(queued){
+      queueUI(false)
+      $('queueNote').textContent='Match unavailable · Try again or choose Rail-Bot'
+      Arcade.end('quit',0)
+    }else if(state===MODE.HVH||resumeMode===MODE.HVH&&state===MODE.PAUSED)endGame('CONNECTION LOST','Race closed')
+  }
+  ws.onmessage=e=>{
+    if(socket!==ws)return
+    const m=JSON.parse(e.data)
+    clearTimeout(timer)
+    if(m.bot){socket=null;queueUI(false);startGame(MODE.BOT,2,true);return}
+    if(m.n){
+      seat=m.i;courseSeed=m.seed;goAt=performance.now()+2000;lastPacket=0
+      queueUI(false)
+      startGame(MODE.HVH,m.n,true)
+      toast('YOU · P'+(seat+1)+' · GET READY')
+      return
+    }
+    if(!m.rows)return
+    if(m.remaining>0)goAt=performance.now()+m.remaining
+    for(const r of players){
+      const row=m.rows[r.idx]
+      if(r.idx===seat&&!m.end&&!row.out)continue
+      Object.assign(r,{dist:row.d,lane:row.l,coins:row.c,dnf:row.out,finished:row.done,finishTime:row.last})
+      r.mesh.visible=!row.out
+    }
+    if(m.end){socket=null;declareWinner()}
+  }
+}
+function relay(dt,now){
+  const me=players[0]
+  if(now>=goAt&&!me.finished){
+    if(!me.started){me.started=true;toast('GO · P'+(seat+1))}
+    updatePlayer(me,dt,true)
+  }
+  if(now>=goAt&&now-lastPacket>=100&&socket?.readyState===1){
+    socket.send(JSON.stringify({d:Math.min(me.dist,2500),l:me.lane,c:me.coins,out:me.dnf}))
+    lastPacket=now
+  }
+  for(const r of players.slice(1)){
+    r.z=lerp(r.z,-r.dist,Math.min(1,dt*12))
+    r.x=lerp(r.x,laneWorldX(r.lane,r.z),Math.min(1,dt*12))
+    r.mesh.position.set(r.x,trackCenterY(r.z),r.z)
+    r.mesh.rotation.y=-Math.atan2(trackCenterX(r.z-4)-trackCenterX(r.z+4),8)
+  }
+}
+$('mHvh').addEventListener('click',quickRace)
 $('endMenu').addEventListener('click',()=>{
   $('endScr').classList.add('hidden');
   $('menu').classList.remove('hidden');
@@ -915,13 +975,12 @@ function loop(now){
   scene.traverse(o=>{if(o.userData&&o.userData.isAsteroid){o.rotation.x+=o.userData.spin*dt;o.rotation.y+=o.userData.spin*.7*dt;}});
 
   if(state===MODE.SOLO||state===MODE.BOT||state===MODE.HVH){
-    const leadZ=Math.min(...players.map(p=>p.z));
+    const leadZ=players[0].z;
     ensureChunks(leadZ-KEEP_AHEAD);
     cullChunks(leadZ+35);
-    for(const p of players)updatePlayer(p,dt,!p.isBot);
-    resolvePlayerTraffic();
+    if(state===MODE.HVH)relay(dt,now);else{for(const p of players)updatePlayer(p,dt,!p.isBot);resolvePlayerTraffic()}
     // solo endless continues forever; others end when all finish
-    if((state===MODE.BOT||state===MODE.HVH)&&players.every(p=>p.finished))declareWinnerOnce();
+    if(state===MODE.BOT&&players.every(p=>p.finished))declareWinnerOnce();
     updateCamera(dt);
     updateHUD();
   }else if(state===MODE.MENU){
@@ -945,3 +1004,44 @@ function declareWinnerOnce(){if(!declared){declared=true;declareWinner();setTime
 srand(42);
 ensureChunks(-KEEP_AHEAD);
 requestAnimationFrame(loop);
+
+function addDistrict(g,z,edge){
+  const index=Math.floor(-z/40),district=Math.abs(Math.floor(index/6))%3
+  const ink=[0x243363,0x563465,0x155368][district],light=[0x59efff,0xffac76,0x75ffd0][district]
+  const parts=[]
+  function block(x,y,zz,w,h,d,color){
+    parts.push({x,y,zz,w,h,d,color})
+  }
+  for(const side of [-1,1]){
+    for(let i=0;i<16;i++){
+      const zz=z-i*2.5
+      block(trackCenterX(zz)+side*edge,trackCenterY(zz)+.26,zz,.42,.18,2.4,i%2?light:0x202442)
+    }
+    for(let i=0;i<4;i++){
+      const zz=z-i*10,x=trackCenterX(zz)+side*(edge+17+5*Math.sin(zz)),y=trackCenterY(zz)
+      const h=6+Math.abs(Math.sin(zz*.71+side))*18
+      if((district===2&&i%3)||i===2)continue
+      block(x,y-15+h*.5,zz,7,30+h,8,ink)
+      for(let j=0;j<h;j+=2.4){
+        block(x-side*3.51,y+j,zz,.1,.38,6,j%3<1?light:0x8492b9)
+        block(x,y+j,zz+4.02,5,.36,.1,light)
+      }
+      block(x,y+h,zz,7.3,.33,8.2,light)
+    }
+  }
+  if(index%3===0){
+    const zz=z-12,x=trackCenterX(zz),y=trackCenterY(zz)
+    for(const sign of [-1,1]){
+      block(x+sign*(edge+1),y+4,zz,1,10,1,ink)
+      block(x+sign*(edge+.45),y+5,zz,.18,6,1,light)
+    }
+    block(x,y+9,zz,edge*2+3,1,1,ink)
+    block(x,y+8.45,zz,edge*2,.15,1,light)
+  }
+  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial(),parts.length)
+  parts.forEach(({x,y,zz,w,h,d,color},i)=>{
+    mesh.setMatrixAt(i,new THREE.Matrix4().makeScale(w,h,d).setPosition(x,y,zz))
+    mesh.setColorAt(i,new THREE.Color(color).convertSRGBToLinear())
+  })
+  g.add(mesh)
+}
