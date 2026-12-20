@@ -12,29 +12,30 @@ A three-rail, automatically moving space train. Shift rails to dodge cargo and g
 
 - Solo is endless. **One round means one completed 1,000-metre sector**: crossing 1,000 m clears round 1 and enters sector 2. The starting sector is not itself a clear.
 - HVM is one 2,500-metre sprint against a fixed-cadence look-ahead rail bot. The bot chooses open adjacent rails and pulses gremlins. It is local machine logic, not a remote player.
-- The original local multi-human/autopilot menu is intentionally omitted: this release exposes solo and HVM.
+- Quick Race queues live racers for three seconds. Two, three, four or five drivers use four, five, six or six rails respectively. A solo arrival enters practice. Live play is unranked and free. Each driver collects their own stars on a shared course.
+- Fuel starts at 100%. Every 20 stars adds five percentage points, capped at 100%. The train spends five points per second. Zero means DNF in every mode. Solo interpolates to one point per refill and ten per second by sector 100. Fuel lines scale with demand.
 - Three impacts within a rolling ten seconds derail a train. Earlier impacts slow/stun it; a normal obstacle resets its multiplier. The source's invulnerability/impact behaviour is retained.
-- Score for ranking is cumulative star-coin score submitted as per-sector increments. Completed sectors take precedence over score. Partial sectors are not awarded as clears.
-- A magnet requires 100 charge and lasts six seconds. Coins add four charge; gremlin pulses and track repairs also charge it. Pulse cooldown is 0.38 seconds.
-- Repair requires a recent lane shift (0.8 seconds) and alignment with the broken rail. A repair grants charge and multiplier rather than an impact.
+- Rankings use best distance, including partial runs. Partial sectors never earn clear rewards.
+- Magnet starts at 20%. Toggle with M or Magnet. Starting requires 10% and operation spends five points per second. Each 20 uninterrupted seconds without impact or slowdown restores ten points. Pulse cooldown is 0.38 seconds.
+- Repair requires a recent lane shift (0.8 seconds) and alignment with the broken rail. A repair raises the multiplier.
 
 ### Harder endless solo
 
-Speed targets `54 + 9*log2(sector)` world units/second: 54 at sector 1, 63 at sector 2, continuing to increase logarithmically without a fixed sector cap. Hazard-tier probability increases beyond the original tier-12 cap; probabilities are individually bounded so their distribution stays valid. A second separated hazard becomes more common, reaching an 80% chance. Coin arcs become less frequent, with a floor. This raises pressure without inserting a solid barrier across every lane. The original clean opening distance remains.
+Speed targets `54 + 9*log2(sector)` world units/second: 54 at sector 1, 63 at sector 2, continuing to increase logarithmically without a fixed sector cap. Hazard-tier probability increases beyond the original tier-12 cap; probabilities are individually bounded so their distribution stays valid. A second separated hazard becomes more common, reaching an 80% chance. Star trails keep at least one unobstructed line per chunk. This raises pressure without inserting a solid barrier across every lane. The original clean opening distance remains.
 
 ### Visual changes
 
-Preserved the illustrated nebula backdrop, curved track and multi-car locomotive. Added orbital side structures with metallic hoops, luminous cores and alternating cyan/magenta accents. Decorations do not register as track hazards or change collisions. Chunk and pulse cleanup disposes retired GPU geometry/materials. Menu buttons no longer float while being clicked.
+One locomotive and one observation coach follow the curved railway. Waterfront ferries, blossom trees, hanging pennants, lit tower windows and districts use separate scenery seeds from the gameplay pattern.
 
 ### Controls
 
 | Action | Desktop | Touch |
 |---|---|---|
 | Shift rail | A/D or left/right | Swipe or arrow buttons |
-| Pulse | Space | Tap track / Pulse |
-| Charged magnet | W/up | Swipe up / Magnet |
+| Pulse | P or Space | Tap track / Pulse |
+| Toggle magnet | M or W/up | Swipe up / Magnet |
 | Camera | C | Cam |
-| Pause/resume | P/Esc | Pause / Resume |
+| Pause/resume | Esc | Pause / Resume |
 
 Both chase and near-train views are retained. The source touch buttons remain usable; pause offers resume or depot/menu.
 

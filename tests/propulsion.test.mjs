@@ -1,0 +1,48 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {Sprint} from '../sprint.mjs'
+const source=readFileSync(new URL('../engine/game.js',import.meta.url),'utf8')
+const rules=source.slice(source.indexOf('function propulsion('),source.indexOf('function runDry('))
+const {propulsion,spendFuel,bankStars,tryBoost}=runInNewContext(
+ rules+';({propulsion,spendFuel,bankStars,tryBoost})',{clamp:(n,a,b)=>Math.max(a,Math.min(n,b)),sfx:{boost(){}},toast(){}})
+const player=()=>({fuel:100,stars:0,coins:0,clean:0,stun:0,magnetT:0,zeal:10})
+test('actual pickups fill in complete twenties, with carry and cap',()=>{
+ const p=player()
+ p.fuel=60
+ bankStars(p,19,1);assert.equal(p.fuel,60)
+ bankStars(p,42,1);assert.equal(p.fuel,75);assert.equal(p.stars,1)
+ bankStars(p,19,100);assert.equal(p.fuel,76)
+ bankStars(p,100,1);assert.equal(p.fuel,100)
+})
+test('fuel burn reaches zero and solo difficulty caps at 100',()=>{
+ for(const sector of [1,50,100,300]){
+  const p=player(),{burn,refill}=propulsion(sector)
+  assert.ok(burn>=5&&burn<=10&&refill>=1&&refill<=5)
+  assert.equal(spendFuel(p,100/burn,sector),false)
+  assert.equal(p.fuel,0)
+ }
+ assert.equal(propulsion(1).burn,5);assert.equal(propulsion(120).refill,1)
+})
+test('clean-time recharge, toggling, minimum charge and exhaustion',()=>{
+ const p=player()
+ tryBoost(p);spendFuel(p,1,1);assert.equal(p.zeal,5)
+ tryBoost(p);tryBoost(p);assert.equal(p.magnetT,0)
+ p.fuel=100;spendFuel(p,19,1);assert.equal(p.zeal,15)
+ tryBoost(p);p.fuel=100;spendFuel(p,3,1)
+ assert.equal(p.zeal,0);assert.equal(p.magnetT,0)
+})
+test('real heat sizes set four through six rails and solo queue falls back',()=>{
+ for(let n=1;n<=5;n++){
+  const sprint=new Sprint(),packets=[]
+  const heat={racers:Array.from({length:n},()=>({done:true,socket:{send:m=>packets.push(JSON.parse(m)),close(){}}}))}
+  sprint.launch(heat)
+  if(n===1)assert.ok(packets[0].bot)
+  else {
+   assert.equal(heat.rails,Math.min(n+2,6))
+   assert.equal(new Set(heat.racers.map(r=>r.l)).size,n)
+   assert.equal(packets.length,n)
+  }
+ }
+})

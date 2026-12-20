@@ -28,7 +28,28 @@
 #menu{overflow-y:auto;align-items:safe center;padding-block:64px}
 #mHvh{background:linear-gradient(110deg,#007471,#0758a3);border:1px solid #65fff5}
 @media(max-height:650px){#menu .menuCard{padding:10px;animation:none}#menu button{padding:7px}#menu .gap-3{gap:5px}}
-</style><style>#endScr,#pauseScr{overflow:auto;align-items:safe center}#mBot{min-height:44px;background:transparent;border:0;cursor:pointer}</style></head>
+</style><style>#endScr,#pauseScr{overflow:auto;align-items:safe center}#mBot{min-height:44px;background:transparent;border:0;cursor:pointer}</style><style>
+.meter{height:12px;background:#090e22;border-radius:10px;overflow:hidden;margin:4px 0 8px}
+#fuelBar{height:100%;width:100%;background:#ffc656}
+#hClean{font:600 11px/1.4 system-ui;color:#c5defa}
+#hud .badge,#touchUI .badge{background:#081b35ed;border:1px solid #97c5e873;box-shadow:0 3px 6px #05082d50;border-radius:12px}
+#hud .arcade,#touchUI .arcade{text-shadow:none;font-family:system-ui;font-weight:800}
+#tBoost[aria-pressed=true]{background:#137476}
+@media(max-width:640px),(max-height:500px){
+#hud .badge{font-size:10px;padding:3px 7px;line-height:1.28;max-width:139px}
+#hud #toast{font-size:14px;top:37%;text-align:center}
+#touchUI .btn{width:53px;height:40px;font-size:10px;padding:0}
+#touchUI #tLeft,#touchUI #tRight{font-size:18px;height:54px}
+#hud #hStandings{font-size:10px}
+#hud .meter{height:8px;margin:2px 0}
+}
+#touchUI>div:nth-child(2){margin-left:auto;margin-right:8px}
+@media(min-width:700px){#touchUI>div:nth-child(2){margin-right:14px}}
+@media(max-height:460px){
+#touchUI>div:nth-child(2){margin-right:4px}
+#touchUI .btn{width:48px;height:34px;font-size:9px}
+}
+</style></head>
 <body>
 <canvas id="c"></canvas>
 
@@ -36,7 +57,7 @@
 <div id="hud" class="hidden fixed inset-0 pointer-events-none z-10">
   <div class="absolute top-2 left-2 flex flex-col gap-1.5">
     <div class="badge px-3 py-1 text-cyan-200 arcade text-sm">DIST <span id="hDist" class="text-white">0</span>m</div>
-    <div class="badge px-3 py-1 text-yellow-200 arcade text-sm"><span id="hCoins">0</span> ✦</div>
+    <div class="badge px-3 py-1 text-yellow-200 arcade text-sm"><span id="hCoins">0</span></div>
     <div class="badge px-3 py-1 text-fuchsia-300 arcade text-sm">MULT <span id="hMult" class="text-white">x1</span></div>
     <div id="hSector" class="badge px-3 py-1 text-emerald-200 arcade text-sm">SECTOR 1</div>
     <div class="badge px-3 py-1 text-violet-200 arcade text-xs">BEST <span id="hBest" class="text-white">0</span>m</div>
@@ -44,10 +65,12 @@
   <div class="absolute top-2 right-2 flex flex-col items-end gap-1.5">
     <div id="hStandings" class="badge px-3 py-1 text-white arcade text-xs hidden"></div>
     <div class="badge px-4 py-2 w-44">
-      <div class="text-cyan-200 arcade text-xs mb-1">✧ STAR MAGNET <span id="hZealPct">0%</span></div>
+      <div class="arcade text-xs text-yellow-200">FUEL <span id="hFuel">100%</span></div>
+      <div class="meter"><div id="fuelBar"></div></div>
+      <div class="text-cyan-200 arcade text-xs mb-1">MAGNET <span id="hZealPct">0%</span></div>
       <div class="w-full h-3 rounded bg-black/60 border border-amber-400/60 overflow-hidden">
         <div id="zealBar" class="h-full" style="width:0%"></div>
-      </div>
+      </div><small id="hClean"></small>
     </div>
   </div>
   <div id="toast" class="absolute top-1/4 left-1/2 -translate-x-1/2 arcade text-2xl text-white opacity-0"></div>
@@ -77,12 +100,12 @@
     <div class="flex flex-col gap-3 mb-4">
       <button id="mSolo" class="modeBtn btn arcade text-white py-3">🚀 SOLO · ENDLESS SECTORS</button>
       <button id="mHvh" class="modeBtn btn arcade text-white py-3">QUICK RACE · 2–5 PLAYERS</button>
-      <small id="queueNote" style="color:#a7f6ff">3s to match · Bot if alone · Unranked</small>
+      <small id="queueNote" style="color:#a7f6ff">3s to match · Practice if alone · Unranked</small>
       <button id="mBot" class="text-violet-200 text-sm underline py-2">Practice against a bot · 2,500 m</button>
       <p class="arcade text-amber-200 text-xs mb-3">PERSONAL BEST · <span id="mBest">0</span>m</p>
     <p class="text-violet-200/80 text-xs leading-relaxed">
-      A/D or ←/→: rail · Space: pulse · W/↑: magnet · C: camera · P/Esc: pause (quit in Quick Race)<br>
-      Touch: swipe to shift, swipe up for magnet; tap to pulse.<br>Shift into a broken rail to repair it. Three impacts in ten seconds ends your run.
+      A/D or ←/→: rail · P: pulse · M: magnet on/off · C: camera · Esc: pause (quit in Quick Race)<br>
+      Swipe to shift, tap to pulse. 20 stars refill 5% fuel. Burn 5%/s. Solo scales to +1% and −10%/s by sector 100. Empty tank ends your run.<br>20 clean seconds add 10% magnet. Start at ≥10%, spend 5%/s.<br>Shift into a broken rail to repair it. Three impacts in ten seconds ends your run.
     </p>
   </div>
 </div>

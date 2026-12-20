@@ -12,8 +12,10 @@ export class Sprint {
     }
     const rider={socket,d:0,l:0,c:0,done:false,out:false,last:0}
     heat.racers.push(rider)
+    const notify=()=>{for(const r of heat.racers)if(r.socket.readyState===1)r.socket.send(JSON.stringify({waiting:heat.racers.length}))}
+    notify()
     const drop=()=>{
-      if(!heat.started)heat.racers=heat.racers.filter(r=>r!==rider)
+      if(!heat.started){heat.racers=heat.racers.filter(r=>r!==rider);notify()}
       else if(!rider.done)rider.done=rider.out=true
     }
     socket.addEventListener('close',drop)
@@ -22,9 +24,10 @@ export class Sprint {
       const now=Date.now()
       if(!heat.started||rider.done||now<heat.go||now-rider.last<50||typeof e.data!=='string'||e.data.length>180)return
       try{
-        const {d,l,c,out}=JSON.parse(e.data)
+        const {d,l,c,f=100,out}=JSON.parse(e.data)
         if(!Number.isFinite(d)||d<rider.d||d>Math.min(2500,(now-heat.go)*.060+8)||!Number.isInteger(l)||l<0||l>=heat.rails||!Number.isInteger(c)||c<0||c>5000)return
-        Object.assign(rider,{d,l,c,out:!!out,last:now,done:!!out||d>=2500})
+        if(!Number.isFinite(f)||f<0||f>100)return
+        Object.assign(rider,{d,l,c,f,out:!!out||f===0,last:now,done:!!out||f===0||d>=2500})
       }catch{}
     })
     if(heat.racers.length===5)this.launch(heat)
@@ -47,7 +50,7 @@ export class Sprint {
       for(const r of racers)if(!r.done&&now-Math.max(heat.go,r.last)>12000)r.done=r.out=true
       if(now>heat.go+150000)for(const r of racers)if(!r.done)r.done=r.out=true
       const end=racers.every(r=>r.done)
-      const msg=JSON.stringify({end,remaining:heat.go-now,rows:racers.map(({d,l,c,out,done,last})=>({d,l,c,out,done,last}))})
+      const msg=JSON.stringify({end,remaining:heat.go-now,rows:racers.map(({d,l,c,f,out,done,last})=>({d,l,c,f,out,done,last}))})
       for(const r of racers)if(r.socket.readyState===1){
         r.socket.send(msg)
         if(end)r.socket.close(1000)
