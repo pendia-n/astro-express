@@ -488,16 +488,19 @@ async function startGame(mode,count,ready=false){
   updateStandings();
   if(mode===MODE.SOLO)toast('STARLINE EXPRESS · FULL THRUST!','#69f0ae');
   if(mode===MODE.BOT)toast('RACE START · KEEP YOUR TRACK!','#69f0ae');
-  $('queueNote').textContent='3s to match · Rail-Bot if alone · Unranked';
+  $('queueNote').textContent='3s to match · Bot if alone · Unranked';
 }
 
 function endGame(title,detail){
-  Arcade.end("death",window.astroDistance());Arcade.setMenu(true);
+
   if(state===MODE.MENU)return;
   state=MODE.MENU;
   $('endTitle').textContent=title;
-  $('endDetail').textContent=detail;
+  $('endDetail').textContent=window.astroDistance()+' m · '+players[0].coins+' stars\n'+detail;
   $('endScr').classList.remove('hidden');
+  $('endMenu').focus();
+  Arcade.setMenu(true);
+  Arcade.end("death",window.astroDistance());
   $('pauseScr').classList.add('hidden');
   $('hud').classList.add('hidden');
   $('touchUI').classList.add('hidden');
@@ -914,7 +917,7 @@ async function quickRace(){
     socket=null
     if(queued){
       queueUI(false)
-      $('queueNote').textContent='Match unavailable · Try again or choose Rail-Bot'
+      $('queueNote').textContent='Match unavailable · Try again or choose practice'
       Arcade.end('quit',0)
     }else if(state===MODE.HVH||resumeMode===MODE.HVH&&state===MODE.PAUSED)endGame('CONNECTION LOST','Race closed')
   }
