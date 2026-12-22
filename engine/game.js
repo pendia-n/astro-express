@@ -497,7 +497,7 @@ function toast(msg,color){
   clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity=0,900);
 }
 
-let racerNames=[]
+let raceStart=0,racerNames=[]
 async function startGame(mode,count,ready=false){
   if(!ready&&!await Arcade.start(mode===MODE.SOLO?"solo":"hvm"))return;
   Arcade.setMenu(false);
@@ -515,7 +515,7 @@ async function startGame(mode,count,ready=false){
     modeTarget=2500
   }
   $('tMenu').textContent=mode===MODE.HVH?'QUIT':'PAUSE'
-  state=mode;
+  raceStart=performance.now();state=mode;
   nextSpawnZ=0;
   ensureChunks(-KEEP_AHEAD);
   for(let backZ=CHUNK_LEN;backZ<=120;backZ+=CHUNK_LEN)chunks.push(buildChunk(backZ));
@@ -555,7 +555,7 @@ function endGame(title,detail){
   try{
     const best=Math.max(+localStorage.astroPersonalBest||0,window.astroDistance())
     localStorage.astroPersonalBest=best
-    detail+='\nDevice best · '+Math.floor(best)+' m'
+    detail+='\n'+deviceRecord('rail-metres',Math.floor(window.astroDistance()))+' m'
   }catch{}
   $('endTitle').textContent=title;
   $('endDetail').textContent=window.astroDistance()+' m · '+players[0].coins+' stars\n'+detail;
@@ -855,7 +855,7 @@ function declareWinner(){
   const survivors=ranked.filter(q=>!q.dnf);
   if(!survivors.length){endGame('NO SURVIVORS','All trains ran out of fuel or derailed.');return;}
   const w=survivors[0];
-  const lines=ranked.map((q,i)=>'#'+(i+1)+' '+q.name+'  '+(q.dnf?'DNF · ':'')+Math.floor(q.dist)+'m  ✦'+q.coins);
+  const lines=ranked.map((q,i)=>'#'+(i+1)+' '+q.name+'  '+(q.dnf?'DNF · ':'')+Math.floor(q.dist)+'m  ✦'+q.coins+(q.dnf?' · '+(q.fuel<=0?'Fuel':'Out'):q.finishTime?' · '+Math.max(0,(q.finishTime-(state===MODE.HVH?courseSeed:raceStart))/1000).toFixed(2)+'s':''));
   endGame(w.name+' WINS!',lines.join('\n'));
 }
 
@@ -1026,8 +1026,8 @@ async function quickRace(){
   ac()
   queueUI(true)
   if(!await Arcade.start('hvm')){queueUI(false);return}
-  const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/sprint')
-  const timer=setTimeout(()=>ws.close(),9000)
+  const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/sprint'+($('humans').checked?'?humans=1':''))
+  const timer=setTimeout(()=>ws.close(),38000)
   ws.onclose=()=>{
     clearTimeout(timer)
     if(socket!==ws)return
@@ -1043,6 +1043,7 @@ async function quickRace(){
     const m=JSON.parse(e.data)
     if(m.waiting){$('queueNote').textContent=m.waiting+' in line · Starting shortly';return}
     clearTimeout(timer)
+    if(m.empty){socket=null;queueUI(false);Arcade.end('quit',0);$('queueNote').textContent='No human joined. Try again or allow CPU racers.';return}
     if(m.bot){socket=null;queueUI(false);startGame(MODE.BOT,3,true);return}
     if(m.n){
       racerNames=m.names||[];seat=m.i;courseSeed=m.seed;goAt=performance.now()+2000;lastPacket=0
@@ -1153,6 +1154,19 @@ function addDistrict(g,z,edge){
   const accents=[0xffcf88,0xffbbdc,0xfea445,0xa0eccc,0xff8754,0xe472ff,0xd1f8ff,0x92db79,0x45bcff,0xfff8ca]
   const accent=accents[stage]
   if(stage){
+    const high=trackCenterY(z),mx=trackCenterX(z)
+    if(stage===3||stage===5||stage===8){
+      for(const s of [-1,1])place('box',mx+s*(edge+2),high+6,z,1,16,2,0x354368)
+      place('box',mx,high+14,z,edge*2+5,2,2,0x364673)
+      place('light',mx,high+12.9,z,edge*2+3,.3,1,accent)
+    }
+    if(stage===6||stage===8)for(let k=0;k<110;k++){
+      const side=k%2?1:-1
+      place('light',mx+side*(edge+rand()*22),high+rand()*16,z-rand()*40,.07,stage===6?.09:.88,.08,stage===6?0xffffff:0x91bcde,0,.2)
+    }
+    if(stage===9)for(let k=0;k<12;k++)place('leaf',mx+(k%2?1:-1)*(edge+12+rand()*30),high-3+rand()*3,z-rand()*40,11,4,8,0xf5edff)
+    if(stage===7||stage===1)for(let k=0;k<10;k++)place('leaf',mx+(k%2?1:-1)*(edge+6),high+5,z-k*4,3,3,3,stage===7?0x427556:0xfdbadb)
+
     const base=trackCenterY(z),cx=trackCenterX(z)
     for(const side of [-1,1]){
       const x=cx+side*(edge+9)
@@ -1263,3 +1277,31 @@ function addDistrict(g,z,edge){
     g.add(mesh)
   }
 }
+
+function deviceRecord(key,value){
+ try{
+  const k='runs:'+key
+  const list=JSON.parse(localStorage.getItem(k)||'[]').slice(-9)
+  list.push(value)
+  localStorage.setItem(k,JSON.stringify(list))
+  const best=Math.max(Number(localStorage.getItem(k+':best'))||0,value)
+  localStorage.setItem(k+':best',String(best))
+  return 'Device best '+best+' · Recent '+list.slice(-4).join(' / ')
+ }catch{return ''}
+}
+function setupQuality(renderer,parent){
+ const select=document.createElement('select')
+ select.setAttribute('aria-label','Graphics quality')
+ select.style.cssText='padding:5px 10px;border-radius:8px;color:#15454b;background:#fffcf2;font:600 13px system-ui;margin:6px;max-width:90%'
+ for(const name of ['Auto','Low','Medium','High'])select.add(new Option('Graphics · '+name,name))
+ try{select.value=localStorage.visualQuality||'Auto'}catch{}
+ function apply(){
+  const limit={Low:.85,Medium:1.25,High:2}[select.value]|| (matchMedia('(pointer:coarse)').matches?1.15:1.65)
+  renderer.setPixelRatio(Math.min(devicePixelRatio,limit))
+ }
+ select.onchange=()=>{try{localStorage.visualQuality=select.value}catch{}apply()}
+ apply()
+ parent?.append(select)
+}
+
+setupQuality(renderer,$('mSolo').parentElement)

@@ -3,13 +3,13 @@ import {allocate} from './rooms.mjs'
 export class Sprint {
   waiting = null
   fetch(request){
-    if(request?.headers.get('X-Allocate'))return allocate(this,5)
+    if(request?.headers.get('X-Allocate'))return allocate(this,5,new URL(request.url).searchParams.get("humans")==="1")
     const pair = new WebSocketPair()
     const socket = pair[1]
     socket.accept()
     let heat = this.waiting
     if(!heat){
-      heat=this.waiting={racers:[],started:false}
+      heat=this.waiting={racers:[],only:new URL(request.url).searchParams.get("humans")==="1",started:false}
       setTimeout(()=>this.launch(heat),Math.max(0,(Number(request?.headers.get("X-Until"))||Date.now()+2000)-Date.now()))
     }
     const rider={name:decodeURIComponent(request?.headers.get("X-Name")||""),socket,d:0,l:0,c:0,done:false,out:false,last:0}
@@ -40,7 +40,7 @@ export class Sprint {
     this.waiting=null
     heat.started=true
     const racers=heat.racers,n=racers.length
-    if(n<2){for(const r of racers){r.socket.send('{"bot":true}');r.socket.close(1000)}return}
+    if(n<2){for(const r of racers){r.socket.send(JSON.stringify(heat.only?{empty:true}:{bot:true}));r.socket.close(1000)}return}
     heat.rails=Math.min(n+2,6)
     heat.go=Date.now()+2000
     racers.forEach((r,i)=>{

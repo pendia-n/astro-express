@@ -122,3 +122,6 @@ are casual, based on client progress with server bounds and finish timestamps.
 They never award tokens or enter the solo ranking.
 
 Quick Race assigns each heat a separate Durable Object. Live names come from Balagan or numbered guests. Solo trackside accents change every ten sectors. Fuel continues beyond sector 100.
+
+## Match preferences
+Quick Match searches for two seconds and permits CPU fill. Humans only has a separate queue with a 30-second limit. Leaving forfeits the seat. No official standings or rewards apply to live games. Graphics resolution preferences and recent results stay on this device.
