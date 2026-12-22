@@ -12,7 +12,7 @@ A three-rail, automatically moving space train. Shift rails to dodge cargo and g
 
 - Solo is endless. **One round means one completed 1,000-metre sector**: crossing 1,000 m clears round 1 and enters sector 2. The starting sector is not itself a clear.
 - HVM is one 2,500-metre sprint against a fixed-cadence look-ahead rail bot. The bot chooses open adjacent rails and pulses gremlins. It is local machine logic, not a remote player.
-- Quick Race queues live racers for three seconds. Two, three, four or five drivers use four, five, six or six rails respectively. A solo arrival enters practice. Live play is unranked and free. Each driver collects their own stars on a shared course.
+- Quick Race queues live racers for two seconds. Two, three, four or five drivers use four, five, six or six rails respectively. A solo arrival races two labelled CPUs. Live play is unranked and free. Each driver collects their own stars on a shared course.
 - Fuel starts at 100%. Every 20 stars adds five percentage points, capped at 100%. The train spends five points per second. Zero means DNF in every mode. Solo interpolates to one point per refill and ten per second by sector 100. Fuel lines scale with demand.
 - Three impacts within a rolling ten seconds derail a train. Earlier impacts slow/stun it; a normal obstacle resets its multiplier. The source's invulnerability/impact behaviour is retained.
 - Rankings use best distance, including partial runs. Partial sectors never earn clear rewards.
@@ -120,3 +120,5 @@ one another. Each player encounters their own copy of the pickups and hazards.
 P/Esc or Quit leaves a live heat. Disconnects count as DNF. Sprint standings
 are casual, based on client progress with server bounds and finish timestamps.
 They never award tokens or enter the solo ranking.
+
+Quick Race assigns each heat a separate Durable Object. Live names come from Balagan or numbered guests. Solo trackside accents change every ten sectors. Fuel continues beyond sector 100.

@@ -497,6 +497,7 @@ function toast(msg,color){
   clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity=0,900);
 }
 
+let racerNames=[]
 async function startGame(mode,count,ready=false){
   if(!ready&&!await Arcade.start(mode===MODE.SOLO?"solo":"hvm"))return;
   Arcade.setMenu(false);
@@ -508,7 +509,7 @@ async function startGame(mode,count,ready=false){
   srand(mode===MODE.HVH?courseSeed:(Date.now()%100000)|1);
   modeTarget=Infinity;
   if(mode===MODE.SOLO){railCount=3;modeTarget=Infinity;}
-  if(mode===MODE.BOT){railCount=3;modeTarget=2500;}
+  if(mode===MODE.BOT){railCount=count===3?5:3;modeTarget=2500;}
   if(mode===MODE.HVH){
     railCount=Math.min(count+2,6)
     modeTarget=2500
@@ -518,10 +519,13 @@ async function startGame(mode,count,ready=false){
   nextSpawnZ=0;
   ensureChunks(-KEEP_AHEAD);
   for(let backZ=CHUNK_LEN;backZ<=120;backZ+=CHUNK_LEN)chunks.push(buildChunk(backZ));
-  const total=mode===MODE.HVH?count:mode===MODE.BOT?2:1;
+  const total=mode===MODE.HVH?count:mode===MODE.BOT?(count||2):1;
   for(let i=0;i<total;i++){
-    const isBot=mode===MODE.BOT&&i===1;
+    const isBot=mode===MODE.BOT&&i>0;
     const p=makePlayer(mode===MODE.HVH?(i+seat)%total:i,total,isBot);
+    p.name=mode===MODE.HVH?racerNames[p.idx]||'P'+(p.idx+1):isBot?'Astro '+i+' · CPU':'You'
+    const roll=Math.random()
+    p.reaction=roll<.25?.37:roll<.8?.22:.15
     p.z=0;p.dist=0;
     if(mode===MODE.SOLO)p.maxMult=2;
     players.push(p);
@@ -541,13 +545,18 @@ async function startGame(mode,count,ready=false){
   updateStandings();
   if(mode===MODE.SOLO)toast('STARLINE EXPRESS · FULL THRUST!','#69f0ae');
   if(mode===MODE.BOT)toast('RACE START · KEEP YOUR TRACK!','#69f0ae');
-  $('queueNote').textContent='3s to match · Bot if alone · Unranked';
+  $('queueNote').textContent='2s to match · CPU if alone · Unranked';
 }
 
 function endGame(title,detail){
 
   if(state===MODE.MENU)return;
   state=MODE.MENU;
+  try{
+    const best=Math.max(+localStorage.astroPersonalBest||0,window.astroDistance())
+    localStorage.astroPersonalBest=best
+    detail+='\nDevice best · '+Math.floor(best)+' m'
+  }catch{}
   $('endTitle').textContent=title;
   $('endDetail').textContent=window.astroDistance()+' m · '+players[0].coins+' stars\n'+detail;
   $('endScr').classList.remove('hidden');
@@ -652,7 +661,7 @@ let cameraShake=0;
 function botThink(p,dt){
   p.botT-=dt;
   if(p.botT>0)return;
-  p.botT=0.22; // fixed cadence
+  p.botT=p.reaction;
   const look=55;
   const laneClear=l=>{
     for(const c of chunks)for(const o of c.obstacles){
@@ -670,7 +679,7 @@ function botThink(p,dt){
   if(laneClear(p.lane)){
     p.botTargetLane=p.lane
     const next=chunks.find(c=>p.z-c.z>4&&p.z-c.z<38)
-    const supply=next?.coins.find(co=>laneClear(co.lane)&&!co.botTaken)
+    const supply=next?.coins.find(co=>laneClear(co.lane)&&!co['bot'+p.idx])
     if(supply)p.botTargetLane=supply.lane
   }else{
     const opts=[];
@@ -688,7 +697,7 @@ function botThink(p,dt){
 }
 
 function collectCoin(p,co,isHuman){
-  if(isHuman){co.taken=true;drawStar(co)}else co.botTaken=true
+  if(isHuman){co.taken=true;drawStar(co)}else co['bot'+p.idx]=true
   const bundles=bankStars(p,1,state===MODE.SOLO?p.lastSector:1)
   p.mult=Math.min(p.mult+.05,p.maxMult)
   if(isHuman){
@@ -770,7 +779,7 @@ function updatePlayer(p,dt,isHuman){
     if(c.z<p.z-72||c.z>p.z+CHUNK_LEN+10)continue
     for(const co of c.coins){
       // Each driver has their own supply, including the machine driver.
-      if(p.isBot?co.botTaken:co.taken)continue
+      if(p.isBot?co['bot'+p.idx]:co.taken)continue
       const z=co.originalZ??co.z, ahead=p.z-z
       if(p.isBot){
         if((p.lane===co.lane||p.magnetT)&&Math.abs(ahead)<2)collectCoin(p,co,false)
@@ -808,11 +817,13 @@ function updatePlayer(p,dt,isHuman){
       }
     }
     for(const g of c.gates){
-      if(g.phased)continue;
+      if(p.isBot?g['cpu'+p.idx]:g.phased)continue;
       const dz=(p.z-3.2)-g.z;
       if(dz<1.5&&dz>-1.5&&g.lane===p.lane){
-        if(p.isBot){ // bot locomotives use the designated service bypass
-          g.phased=true;g.mesh.children.forEach(m=>m.material=MAT.gate);
+        if(p.isBot){
+          g['cpu'+p.idx]=true
+          if(registerImpact(p,'GATE'))return
+          p.speed*=.7;p.stun=.35
         }else{
           g.phased=true;g.mesh.visible=false;
           if(registerImpact(p,'GATE'))return;
@@ -844,8 +855,8 @@ function declareWinner(){
   const survivors=ranked.filter(q=>!q.dnf);
   if(!survivors.length){endGame('NO SURVIVORS','All trains ran out of fuel or derailed.');return;}
   const w=survivors[0];
-  const lines=ranked.map((q,i)=>'#'+(i+1)+' P'+(q.idx+1)+(q.isBot?' (BOT)':'')+'  '+(q.dnf?'DNF · ':'')+Math.floor(q.dist)+'m  ✦'+q.coins);
-  endGame('PLAYER '+(w.idx+1)+' WINS!',lines.join('\n'));
+  const lines=ranked.map((q,i)=>'#'+(i+1)+' '+q.name+'  '+(q.dnf?'DNF · ':'')+Math.floor(q.dist)+'m  ✦'+q.coins);
+  endGame(w.name+' WINS!',lines.join('\n'));
 }
 
 function resolvePlayerTraffic(){
@@ -927,7 +938,7 @@ function updateStandings(){
   $('hStandings').classList.remove('hidden');
   const ranked=[...players].sort((a,b)=>(a.dnf?1:0)-(b.dnf?1:0)||b.dist-a.dist);
   $('hStandings').innerHTML=ranked.map(q=>
-    '<div style="color:'+(q===players[0]?'#69f0ae':'#fff')+'">P'+(q.idx+1)+(q.isBot?'🤖':'')+' · '+Math.floor(q.dist)+'m'+(q.dnf?' · DNF':q.finished?' ✅':'')+'</div>'
+    '<div style="color:'+(q===players[0]?'#69f0ae':'#fff')+'">' + q.name.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+' · '+Math.floor(q.dist)+'m'+(q.dnf?' · DNF':q.finished?' ✅':'')+'</div>'
   ).join('');
 }
 
@@ -968,10 +979,6 @@ addEventListener('keydown',e=>{
     case 'KeyM':case 'ArrowUp':case 'KeyW':tryBoost(p1);e.preventDefault();break;
     case 'KeyC':toggleCam();break;
     // player 2
-    case 'KeyJ':if(state===MODE.BOT&&players[1])shiftLane(players[1],-1);break;
-    case 'KeyL':if(state===MODE.BOT&&players[1])shiftLane(players[1],1);break;
-    case 'KeyK':if(state===MODE.BOT&&players[1])firePulse(players[1]);break;
-    case 'KeyI':if(state===MODE.BOT&&players[1])tryBoost(players[1]);break;
   }
 });
 
@@ -1010,7 +1017,7 @@ $('mBot').addEventListener('click',()=>{ac();startGame(MODE.BOT);});
 let socket,seat,courseSeed,goAt,lastPacket,queued=false
 function queueUI(active){
   queued=active
-  $('queueNote').textContent=active?'Joining the next heat…':'3s to match · Practice if alone · Unranked'
+  $('queueNote').textContent=active?'Joining the next heat…':'2s to match · CPU if alone · Unranked'
   for(const id of ['mSolo','mBot','mHvh'])$(id).disabled=active
   $('mHvh').textContent=active?'FINDING RACERS…':'QUICK RACE · 2–5 PLAYERS'
 }
@@ -1036,9 +1043,9 @@ async function quickRace(){
     const m=JSON.parse(e.data)
     if(m.waiting){$('queueNote').textContent=m.waiting+' in line · Starting shortly';return}
     clearTimeout(timer)
-    if(m.bot){socket=null;queueUI(false);startGame(MODE.BOT,2,true);return}
+    if(m.bot){socket=null;queueUI(false);startGame(MODE.BOT,3,true);return}
     if(m.n){
-      seat=m.i;courseSeed=m.seed;goAt=performance.now()+2000;lastPacket=0
+      racerNames=m.names||[];seat=m.i;courseSeed=m.seed;goAt=performance.now()+2000;lastPacket=0
       queueUI(false)
       startGame(MODE.HVH,m.n,true)
       toast('YOU · P'+(seat+1)+' · GET READY')
@@ -1142,10 +1149,29 @@ function addDistrict(g,z,edge){
     m.scale(new THREE.Vector3(w,h,d));m.setPosition(x,y,zz)
     batches.get(shape).push([m,color])
   }
+  const stage=state===MODE.SOLO?Math.floor(Math.max(0,-z)/10000)%10:0
+  const accents=[0xffcf88,0xffbbdc,0xfea445,0xa0eccc,0xff8754,0xe472ff,0xd1f8ff,0x92db79,0x45bcff,0xfff8ca]
+  const accent=accents[stage]
+  if(stage){
+    const base=trackCenterY(z),cx=trackCenterX(z)
+    for(const side of [-1,1]){
+      const x=cx+side*(edge+9)
+      if([2,4,5,8].includes(stage)){
+        const h=10+stage
+        place('box',x,base+h/2,z,1,h,1,0x263855)
+        place('light',x,base+h,z,12,.4,.6,accent)
+        for(let j=0;j<5;j++)place('light',x,base+j*2+2,z,1.2,.35,1.2,accent)
+      }else for(let j=0;j<5;j++){
+        const h=stage===3?28:stage===9?20:8
+        place('box',x+side*j*3,base+h*.4,z-j*7,4,h,4,stage===7?0x287356:accent,0,side*.13)
+      }
+    }
+  }
   const lamp=[0x88f9ff,0xffcf88,0xbdffed][district]
   const dark=0x203158,steel=0x507294,gold=0xffbd66
   const water=0x21768b
   const palette=[[0x4666af,0x6994c4,0x7288ca],[0xb77997,0xe29d88,0x7d73a9],[0x5391a1,0x607cb6,0x58a99a]][district]
+  if(stage)palette[1]=accent
   const leaves=[[0xff959d,0xe55c87,0xffc7bc],[0xffb345,0xfe7553,0xffd184],[0x36c8a9,0x17878d,0x8be4c3]][district]
   for(const side of [-1,1]){
     const shore=(district===0&&side===1)||(district===2&&side===-1)

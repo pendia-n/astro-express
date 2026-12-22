@@ -1,16 +1,18 @@
+import {allocate} from './rooms.mjs'
 // Casual, unranked sprints. Each socket belongs to exactly one heat.
 export class Sprint {
   waiting = null
-  fetch(){
+  fetch(request){
+    if(request?.headers.get('X-Allocate'))return allocate(this,5)
     const pair = new WebSocketPair()
     const socket = pair[1]
     socket.accept()
     let heat = this.waiting
     if(!heat){
       heat=this.waiting={racers:[],started:false}
-      setTimeout(()=>this.launch(heat),3000)
+      setTimeout(()=>this.launch(heat),Math.max(0,(Number(request?.headers.get("X-Until"))||Date.now()+2000)-Date.now()))
     }
-    const rider={socket,d:0,l:0,c:0,done:false,out:false,last:0}
+    const rider={name:decodeURIComponent(request?.headers.get("X-Name")||""),socket,d:0,l:0,c:0,done:false,out:false,last:0}
     heat.racers.push(rider)
     const notify=()=>{for(const r of heat.racers)if(r.socket.readyState===1)r.socket.send(JSON.stringify({waiting:heat.racers.length}))}
     notify()
@@ -43,7 +45,7 @@ export class Sprint {
     heat.go=Date.now()+2000
     racers.forEach((r,i)=>{
       r.l=Math.round(i*(heat.rails-1)/(n-1))
-      r.socket.send(JSON.stringify({n,i,seed:heat.go}))
+      r.socket.send(JSON.stringify({n,i,names:racers.map((x,j)=>x.name||"Guest "+(j+1)),seed:heat.go}))
     })
     const timer=setInterval(()=>{
       const now=Date.now()

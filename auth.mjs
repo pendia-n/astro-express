@@ -19,7 +19,7 @@ async function auth(request,env){
  const exchange=await env.BALAGAN.fetch(new Request(HUB+'/api/exchange',{method:'POST',headers:{'X-Balagan-Game':GAME,'X-Balagan-Code':code,'X-Balagan-Proof':pending.verifier}}))
  if(!exchange.ok)return new Response('Sign-in expired. Return to Astro Express and sign in again.',{status:401})
  const data=await exchange.json();if(typeof data.token!=='string'||!Number.isSafeInteger(data.expiresAt))return new Response('Could not verify sign-in.',{status:502})
- const age=Math.max(0,Math.min(data.expiresAt-Math.floor(Date.now()/1000),77*86400));if(!age)return new Response('Sign-in expired.',{status:401})
+ const age=Math.max(0,Math.min(data.expiresAt-Math.floor(Date.now()/1000),220*86400));if(!age)return new Response('Sign-in expired.',{status:401})
  return redirect(safePath(pending.next),[PENDING+'=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0',SESSION+'='+data.token+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age])
 }
 async function gameUser(request,env){const token=cookie(request,SESSION);if(!token)return null;const res=await env.BALAGAN.fetch(new Request(HUB+'/api/session',{headers:{'X-Balagan-Game':GAME,Authorization:'Bearer '+token}}));return res.ok?res.json():null}
