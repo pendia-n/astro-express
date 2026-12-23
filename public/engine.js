@@ -545,7 +545,7 @@ async function startGame(mode,count,ready=false){
   updateStandings();
   if(mode===MODE.SOLO)toast('STARLINE EXPRESS · FULL THRUST!','#69f0ae');
   if(mode===MODE.BOT)toast('RACE START · KEEP YOUR TRACK!','#69f0ae');
-  $('queueNote').textContent='Bots join if needed · Unranked';
+  $('queueNote').textContent='5 racers · 2,500 m · Bots join if needed · No ranking or tokens';
 }
 
 function endGame(title,detail){
@@ -1026,7 +1026,7 @@ $('mBot').addEventListener('click',()=>{ac();startGame(MODE.BOT);});
 let socket,seat,courseSeed,goAt,lastPacket,queued=false
 function queueUI(active){
   queued=active
-  $('queueNote').textContent=active?'Joining the next heat…':'Bots join if needed · Unranked'
+  $('queueNote').textContent=active?'Joining the next heat…':'5 racers · 2,500 m · Bots join if needed · No ranking or tokens'
   for(const id of ['mSolo','mBot','mHvh'])$(id).disabled=active
   $('mHvh').textContent=active?'FINDING RACERS…':'MULTIPLAYER · FREE'
 }
