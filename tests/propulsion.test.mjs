@@ -44,3 +44,13 @@ test('one to five arrivals share a five-racer field with labelled bots',()=>{
   assert.equal(packets[0].names.filter(name=>name.endsWith('· Bot')).length,5-n)
  }
 })
+test('pickup bundles conserve star value across all sectors and optional lines',()=>{
+ const packets=runInNewContext(source.slice(source.indexOf('function packets('),source.indexOf('function fuelLine('))+';packets')
+ for(let n=1;n<=160;n++){
+  const a=packets(n)
+  assert.equal(a.reduce((x,y)=>x+y,0),n)
+  assert.ok(a.every(x=>[1,2,5,10,20].includes(x)))
+  assert.ok(a.length<=24)
+ }
+ assert.equal(packets(16).length,16)
+})
