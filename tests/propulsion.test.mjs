@@ -33,16 +33,14 @@ test('clean-time recharge, toggling, minimum charge and exhaustion',()=>{
  tryBoost(p);p.fuel=100;spendFuel(p,3,1)
  assert.equal(p.zeal,0);assert.equal(p.magnetT,0)
 })
-test('real heat sizes set four through six rails and solo queue falls back',()=>{
+test('one to five arrivals share a five-racer field with labelled bots',()=>{
  for(let n=1;n<=5;n++){
   const sprint=new Sprint(),packets=[]
   const heat={racers:Array.from({length:n},()=>({done:true,socket:{send:m=>packets.push(JSON.parse(m)),close(){}}}))}
   sprint.launch(heat)
-  if(n===1)assert.ok(packets[0].bot)
-  else {
-   assert.equal(heat.rails,Math.min(n+2,6))
-   assert.equal(new Set(heat.racers.map(r=>r.l)).size,n)
-   assert.equal(packets.length,n)
-  }
+  assert.equal(heat.rails,6)
+  assert.equal(new Set(heat.racers.map(r=>r.l)).size,5)
+  assert.equal(packets.length,n)
+  assert.equal(packets[0].names.filter(name=>name.endsWith('· Bot')).length,5-n)
  }
 })

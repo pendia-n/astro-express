@@ -545,7 +545,7 @@ async function startGame(mode,count,ready=false){
   updateStandings();
   if(mode===MODE.SOLO)toast('STARLINE EXPRESS · FULL THRUST!','#69f0ae');
   if(mode===MODE.BOT)toast('RACE START · KEEP YOUR TRACK!','#69f0ae');
-  $('queueNote').textContent='2s to match · CPU if alone · Unranked';
+  $('queueNote').textContent='Bots join if needed · Unranked';
 }
 
 function endGame(title,detail){
@@ -1026,17 +1026,17 @@ $('mBot').addEventListener('click',()=>{ac();startGame(MODE.BOT);});
 let socket,seat,courseSeed,goAt,lastPacket,queued=false
 function queueUI(active){
   queued=active
-  $('queueNote').textContent=active?'Joining the next heat…':'2s to match · CPU if alone · Unranked'
+  $('queueNote').textContent=active?'Joining the next heat…':'Bots join if needed · Unranked'
   for(const id of ['mSolo','mBot','mHvh'])$(id).disabled=active
-  $('mHvh').textContent=active?'FINDING RACERS…':'QUICK RACE · 2–5 PLAYERS'
+  $('mHvh').textContent=active?'FINDING RACERS…':'MULTIPLAYER · FREE'
 }
 async function quickRace(){
   if(queued)return
   ac()
   queueUI(true)
   if(!await Arcade.start('hvm')){queueUI(false);return}
-  const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/sprint'+($('humans').checked?'?humans=1':''))
-  const timer=setTimeout(()=>ws.close(),38000)
+  const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/sprint')
+  const timer=setTimeout(()=>ws.close(),9000)
   ws.onclose=()=>{
     clearTimeout(timer)
     if(socket!==ws)return
@@ -1052,8 +1052,6 @@ async function quickRace(){
     const m=JSON.parse(e.data)
     if(m.waiting){$('queueNote').textContent=m.waiting+' in line · Starting shortly';return}
     clearTimeout(timer)
-    if(m.empty){socket=null;queueUI(false);Arcade.end('quit',0);$('queueNote').textContent='No human joined. Try again or allow CPU racers.';return}
-    if(m.bot){socket=null;queueUI(false);startGame(MODE.BOT,3,true);return}
     if(m.n){
       racerNames=m.names||[];seat=m.i;courseSeed=m.seed;goAt=performance.now()+2000;lastPacket=0
       queueUI(false)
