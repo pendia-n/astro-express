@@ -560,6 +560,15 @@ function endGame(title,detail){
   $('endTitle').textContent=title;
   $('endDetail').textContent=window.astroDistance()+' m · '+players[0].coins+' stars\n'+detail;
   $('endScr').classList.remove('hidden');
+    document.getElementById('guest-next-run')?.remove()
+    if(Arcade.signedIn?.()===false){
+      const link=document.createElement('a')
+      link.id='guest-next-run'
+      link.href='/auth/start'
+      link.style.cssText='display:block;color:inherit;text-decoration:underline;font:600 14px system-ui;margin:8px auto'
+      link.textContent='Guest result · Sign in before your next solo run to rank and earn'
+      $('endDetail').after(link)
+    }
   $('endMenu').focus();
   Arcade.setMenu(true);
   Arcade.end("death",window.astroDistance());

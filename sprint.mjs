@@ -1,12 +1,22 @@
+import {HumanQueue} from './human-queue.mjs'
 import {allocate} from './rooms.mjs'
 // Casual, unranked sprints. Each socket belongs to exactly one heat.
 export class Sprint {
+  constructor(state){this.state=state}
   waiting = null
-  fetch(request){
+  admit(request,socket){return this.fetch(request,socket)}
+  queue(){return this.humanQueue??=new HumanQueue(this.state,(req,s)=>this.admit(req,s))}
+  alarm(){this.queue().launch()}
+  webSocketMessage(s,data){this.queue().message(s,data)}
+  webSocketClose(s){this.queue().leave(s)}
+  webSocketError(s){this.queue().leave(s)}
+
+  fetch(request,accepted){
     if(request?.headers.get('X-Allocate'))return allocate(this,5,new URL(request.url).searchParams.get("humans")==="1")
-    const pair = new WebSocketPair()
-    const socket = pair[1]
-    socket.accept()
+    if(!accepted&&new URL(request.url).searchParams.get('humans')==='1')return this.queue().join(request,5,true)
+    const pair = accepted?null:new WebSocketPair()
+    const socket = accepted||pair[1]
+    if(!accepted)socket.accept()
     let heat = this.waiting
     if(!heat){
       heat=this.waiting={racers:[],only:new URL(request.url).searchParams.get("humans")==="1",started:false}
@@ -20,9 +30,7 @@ export class Sprint {
       if(!heat.started){heat.racers=heat.racers.filter(r=>r!==rider);notify()}
       else if(!rider.done)rider.done=rider.out=true
     }
-    socket.addEventListener('close',drop)
-    socket.addEventListener('error',drop)
-    socket.addEventListener('message',e=>{
+    const message=e=>{
       const now=Date.now()
       if(!heat.started||rider.done||now<heat.go||now-rider.last<50||typeof e.data!=='string'||e.data.length>180)return
       try{
@@ -31,8 +39,12 @@ export class Sprint {
         if(!Number.isFinite(f)||f<0||f>100)return
         Object.assign(rider,{d,l,c,f,out:!!out||f===0,last:now,done:!!out||f===0||d>=2500})
       }catch{}
-    })
+    }
     if(heat.racers.length===5)this.launch(heat)
+  if(accepted)return {message,leave:drop}
+  socket.addEventListener('message',message)
+  socket.addEventListener('close',drop)
+  socket.addEventListener('error',drop)
     return new Response(null,{status:101,webSocket:pair[0]})
   }
   launch(heat){
