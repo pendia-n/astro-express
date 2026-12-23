@@ -7,7 +7,7 @@
 
 
 <style>
-  html,body{margin:0;padding:0;overflow:hidden;background:#05010f;height:100%;touch-action:none;
+  html,body{margin:0;padding:0;overflow:hidden;background:#05010f;height:100%;touch-action:auto;
     font-family:'Segoe UI',system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none;}
   #c{display:block;width:100vw;height:100vh;}
   .arcade{font-family:'Arial Black','Segoe UI',sans-serif;letter-spacing:.05em;text-shadow:0 2px 0 #000,0 0 12px rgba(140,80,255,.8);}
@@ -25,7 +25,7 @@
   .floaty{animation:floaty 2.6s ease-in-out infinite;}
 </style>
 <link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/tailwind.css"><link rel="stylesheet" href="/account.css"><style>
-#menu{overflow-y:auto;align-items:safe center;padding-block:64px}
+#c,#touchUI{touch-action:none}#menu,#endScr,#pauseScr{touch-action:pan-y}#menu{overflow-y:auto;align-items:safe center;padding-block:64px}
 #mHvh{background:linear-gradient(110deg,#007471,#0758a3);border:1px solid #65fff5}
 @media(max-height:650px){#menu .menuCard{padding:10px;animation:none}#menu button{padding:7px}#menu .gap-3{gap:5px}}
 </style><style>#endScr,#pauseScr{overflow:auto;align-items:safe center}#mBot{min-height:44px;background:transparent;border:0;cursor:pointer}</style><style>
@@ -100,7 +100,8 @@
     <div class="flex flex-col gap-3 mb-4">
       <button id="mSolo" class="modeBtn btn arcade text-white py-3">🚀 SOLO · ENDLESS SECTORS</button>
       <button id="mHvh" class="modeBtn btn arcade text-white py-3">MULTIPLAYER · FREE</button>
-      <small id="queueNote" style="color:#a7f6ff">5 racers · 2,500 m · Bots join if needed · No ranking or tokens</small>
+      <small id="queueNote" style="color:#a7f6ff">5 racers · 2,500 m · Bots join if needed · Win up to 2 tokens</small>
+      <a style="color:#aff7ff;text-decoration:underline;font:600 13px system-ui" href="https://balagan.live/earn#astroexpress" target="_blank" rel="noopener">2 signed-in racers required · 3 wins/day · Reward rules</a>
       <button id="mBot" class="text-violet-200 text-sm underline py-2">Vs Machine · 2,500 m · No rewards</button>
       <p class="arcade text-amber-200 text-xs mb-3">PERSONAL BEST · <span id="mBest">0</span>m</p>
     <p class="text-violet-200/80 text-xs leading-relaxed">

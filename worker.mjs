@@ -67,6 +67,7 @@ export default{async scheduled(c,env,ctx){ctx.waitUntil(rpc(env,{action:'settle'
  if(request.headers.get('Origin')!==url.origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('WebSocket required',{status:403})
  const user=await gameUser(request,env)
  const headers=new Headers({Upgrade:'websocket'})
+ if(user?.id)headers.set("X-Seat",user.id)
  if(user?.username)headers.set('X-Name',encodeURIComponent(user.username))
  return room(env.SPRINT,'rails',request,headers)
 }

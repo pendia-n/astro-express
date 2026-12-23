@@ -129,10 +129,14 @@ function makeTrain(color1,color2,accent){
   const glass=new THREE.MeshStandardMaterial({color:0x103052,emissive:0x051036,emissiveIntensity:.54,metalness:.2,roughness:.16});
   const warmLamp=new THREE.MeshBasicMaterial({color:0xfff4b1});
   const box=(w,h,d,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);g.add(m);return m;};
+  g.userData.rotors=[]
+  g.userData.jets=[]
   const addWheels=(centerZ,spread=1.02)=>{
     for(const wz of[centerZ-1.12,centerZ+1.12])for(const sx of[-1,1]){
       const w=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.24,16),dark);w.rotation.z=Math.PI/2;w.position.set(sx*spread,.39,wz);g.add(w);
       const hub=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.255,12),trim);hub.rotation.z=Math.PI/2;hub.position.set(sx*(spread+.015),.39,wz);g.add(hub);
+      const spoke=box(.04,.51,.062,warmLamp,sx*(spread+.14),.39,wz)
+      g.userData.rotors.push(spoke)
     }
   };
   // Heavy, low locomotive chassis and long engine body.
@@ -222,6 +226,14 @@ function makeTrain(color1,color2,accent){
   const ring2=new THREE.Mesh(new THREE.TorusGeometry(2.7,.05,6,48),fieldMat.clone());ring2.rotation.y=Math.PI/2;ring2.position.set(0,1.35,-.2);field.add(ring2);
   const pulse=new THREE.Mesh(new THREE.TorusGeometry(1,.045,6,40),new THREE.MeshBasicMaterial({color:0xffe569,transparent:true,depthWrite:false}))
   pulse.rotation.x=Math.PI/2;pulse.position.set(0,.42,7);pulse.visible=false;g.add(pulse);g.userData.pickup=pulse
+  for(const sign of [-1,1]){
+    const nozzle=new THREE.Mesh(new THREE.CylinderGeometry(.2,.25,.3,16),trim)
+    nozzle.rotation.x=Math.PI/2;nozzle.position.set(.79*sign,.56,6.65);g.add(nozzle)
+    const trail=new THREE.ConeGeometry(.17,4,10)
+    trail.rotateX(Math.PI/2);trail.translate(0,0,2)
+    const jet=new THREE.Mesh(trail,new THREE.MeshBasicMaterial({color:0x52eeff,transparent:true,opacity:.68,depthWrite:false,blending:THREE.AdditiveBlending}))
+    jet.position.set(sign*.79,.56,6.76);g.add(jet);g.userData.jets.push(jet)
+  }
   g.add(field);g.userData.magnetField=field;
   return g;
 }
@@ -407,6 +419,10 @@ function spawnCargo(chunk,l,z){
     const strip=new THREE.Mesh(new THREE.BoxGeometry(.14,.86,.07),MAT.underDeck)
     strip.position.set(side*.24,1.4,1.19);strip.rotation.z=side*.65;g.add(strip)
   }
+  for(const sign of [-1,1]){
+    const bar=new THREE.Mesh(new THREE.BoxGeometry(1.68,.09,.08),MAT.star||new THREE.MeshBasicMaterial({color:0xffe26e}))
+    bar.position.set(0,1.26+sign*.94,1.08);g.add(bar)
+  }
   g.position.set(laneWorldX(l,z),trackCenterY(z),z);
   chunk.group.add(g);
   chunk.obstacles.push({type:'cargo',lane:l,z:z,mesh:g,hit:false});
@@ -545,7 +561,7 @@ async function startGame(mode,count,ready=false){
   updateStandings();
   if(mode===MODE.SOLO)toast('STARLINE EXPRESS · FULL THRUST!','#69f0ae');
   if(mode===MODE.BOT)toast('RACE START · KEEP YOUR TRACK!','#69f0ae');
-  $('queueNote').textContent='5 racers · 2,500 m · Bots join if needed · No ranking or tokens';
+  $('queueNote').textContent='5 racers · 2,500 m · Bots join if needed · Win up to 2 tokens';
 }
 
 function endGame(title,detail){
@@ -859,12 +875,13 @@ function updatePlayer(p,dt,isHuman){
   }
 }
 
-function declareWinner(){
+function declareWinner(reward=''){
   const ranked=[...players].sort((a,b)=>(a.dnf?1:0)-(b.dnf?1:0)||b.dist-a.dist||a.finishTime-b.finishTime);
   const survivors=ranked.filter(q=>!q.dnf);
   if(!survivors.length){endGame('NO SURVIVORS','All trains ran out of fuel or derailed.');return;}
   const w=survivors[0];
   const lines=ranked.map((q,i)=>'#'+(i+1)+' '+q.name+'  '+(q.dnf?'DNF · ':'')+Math.floor(q.dist)+'m  ✦'+q.coins+(q.dnf?' · '+(q.fuel<=0?'Fuel':'Out'):q.finishTime?' · '+Math.max(0,(q.finishTime-(state===MODE.HVH?courseSeed:raceStart))/1000).toFixed(2)+'s':''));
+  if(reward)lines.push(reward)
   endGame(w.name+' WINS!',lines.join('\n'));
 }
 
@@ -1026,7 +1043,7 @@ $('mBot').addEventListener('click',()=>{ac();startGame(MODE.BOT);});
 let socket,seat,courseSeed,goAt,lastPacket,queued=false
 function queueUI(active){
   queued=active
-  $('queueNote').textContent=active?'Joining the next heat…':'5 racers · 2,500 m · Bots join if needed · No ranking or tokens'
+  $('queueNote').textContent=active?'Joining the next heat…':'5 racers · 2,500 m · Bots join if needed · Win up to 2 tokens'
   for(const id of ['mSolo','mBot','mHvh'])$(id).disabled=active
   $('mHvh').textContent=active?'FINDING RACERS…':'MULTIPLAYER · FREE'
 }
@@ -1056,7 +1073,7 @@ async function quickRace(){
       racerNames=m.names||[];seat=m.i;courseSeed=m.seed;goAt=performance.now()+2000;lastPacket=0
       queueUI(false)
       startGame(MODE.HVH,m.n,true)
-      toast('YOU · P'+(seat+1)+' · GET READY')
+      toast(m.eligible?'1ST PLACE · UP TO 2 TOKENS':'PRACTICE · NO TOKENS')
       return
     }
     if(!m.rows)return
@@ -1067,7 +1084,7 @@ async function quickRace(){
       Object.assign(r,{dist:row.d,lane:row.l,coins:row.c,fuel:row.f,dnf:row.out,finished:row.done,finishTime:row.last})
       r.mesh.visible=!row.out
     }
-    if(m.end){socket=null;declareWinner()}else if(players[0].dnf){endGame(players[0].fuel<=0?'OUT OF FUEL':'DERAILED · RUN OVER','You did not finish this race.');const old=socket;socket=null;old?.close()}
+    if(m.end){socket=null;declareWinner(m.reward)}else if(players[0].dnf){endGame(players[0].fuel<=0?'OUT OF FUEL':'DERAILED · RUN OVER','You did not finish this race.');const old=socket;socket=null;old?.close()}
   }
 }
 function relay(dt,now){
@@ -1134,11 +1151,13 @@ function loop(now){
   }
   if(skyDome)skyDome.position.copy(camera.position);
   if(starField)starField.position.copy(camera.position);
+  motion(state===MODE.MENU?null:players[0],now,state===MODE.PAUSED?0:dt)
   renderer.render(scene,camera);
 }
 let declared=false;
 function declareWinnerOnce(){if(!declared){declared=true;declareWinner();setTimeout(()=>declared=false,1000);}}
 
+const motion=createMotion()
 // build an attract-mode scene
 srand(42);
 ensureChunks(-KEEP_AHEAD);
@@ -1157,7 +1176,8 @@ function addDistrict(g,z,edge){
     m.scale(new THREE.Vector3(w,h,d));m.setPosition(x,y,zz)
     batches.get(shape).push([m,color])
   }
-  const stage=state===MODE.SOLO?Math.floor(Math.max(0,-z)/10000)%10:0
+  const stage=regionAt(-z)
+  vista(place,index,z,edge,stage,rand)
   const accents=[0xffcf88,0xffbbdc,0xfea445,0xa0eccc,0xff8754,0xe472ff,0xd1f8ff,0x92db79,0x45bcff,0xfff8ca]
   const accent=accents[stage]
   if(stage){
@@ -1312,3 +1332,125 @@ function setupQuality(renderer,parent){
 }
 
 setupQuality(renderer,$('mSolo').parentElement)
+
+// Scenery uses distance and elapsed time only. Never consume the shared course RNG.
+function regionAt(metres){
+ return Math.floor(Math.max(0,metres)/(state===MODE.SOLO?10000:500))%10
+}
+function vista(place,index,z,edge,stage,rand){
+ const x=trackCenterX(z),y=trackCenterY(z),side=index%2?1:-1
+ const far=x+side*(edge+31),near=x+side*(edge+9)
+ const ink=0x20324b,ice=0x9feafa,amber=0xffb74b
+ if(stage===0||stage===3){
+  // Cantilevered station with lit platforms and suspended luggage pods.
+  if(index%3)return
+  place('box',near,y+3,z,8,.8,26,ink)
+  place('light',near,y+3.45,z,8.2,.12,26,amber)
+  place('box',near,y+7,z,9,.5,27,stage?0x993929:0xe9ddd2)
+  for(let i=-2;i<=2;i++){
+   place('box',near,y+5,z+5*i,.45,4,.45,ink)
+   place('light',near-side*2,y+6.6,z+5*i,3,.12,3,ice)
+  }
+  if(stage===3){
+   place('box',far,y+12,z,3,40,3,0xe56f25)
+   place('box',far-side*10,y+31,z,30,2,2,amber)
+   place('box',near,y+25,z,.2,12,.2,ink)
+   place('box',near,y+19,z,6,4,4,0xab4433)
+  }
+ }else if([1,5,7].includes(stage)){
+  for(let i=0;i<5;i++){
+   const h=12+rand()*35,xx=far+side*rand()*25,zz=z-40*rand()
+   place('leaf',xx,y-4,zz,17,h,19,[0,0x557597,0,0,0,0xbf6044,0,0x49243e][stage])
+   if(stage===1)place('leaf',xx,y+h*.63,zz,7,h*.28,8,0xe4f6ff)
+   else for(let j=0;j<4;j++)place(stage===7?'light':'box',xx-side*11,y+j*3,zz,1,stage===7?4:.6,stage===7?.65:12,stage===7?0xff5420:0xffb86d,0,.24)
+  }
+ }else if(stage===6){
+  for(let j=0;j<7;j++){
+   const h=6+rand()*13,xx=near+side*rand()*19,zz=z-40*rand()
+   place('box',xx,y+h/2,zz,.8,h,.8,ink)
+   place('leaf',xx,y+h,zz,4,3,5,0x236878)
+   place('light',xx,y+h-1,zz,4,.45,4,0x51ffe0)
+  }
+ }else if(stage===8||stage===9){
+  // Open orbital ribs, with the driving area kept clear.
+  for(let j=0;j<=16;j++){
+   const a=j*Math.PI/16,r=edge+7
+   place(j%4?'box':'light',x+Math.cos(a)*r,y+Math.sin(a)*r,z,r*.21,.65,2,j%4?ink:0xb296ff,0,a+Math.PI/2)
+  }
+ }else if(stage===4){
+  for(let j=0;j<9;j++)place('light',far+rand()*3,y+4*j,z,.3,5,.3,0xc3eeff,0,j%2?.46:-.46)
+ }else{
+  for(let j=0;j<8;j++)place('light',far,y-3,z-5*j,14,.18,.4,ice)
+ }
+}
+function createMotion(){
+ const fleet=new THREE.Group(),paint=new THREE.MeshStandardMaterial({color:0x295784,metalness:.45,roughness:.3})
+ const glass=new THREE.MeshBasicMaterial({color:0xffdd94})
+ for(let i=0;i<4;i++){
+  const car=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.25,7.8,14),paint)
+  car.rotation.x=Math.PI/2;car.position.z=i*8;fleet.add(car)
+  if(i===3){
+   const nose=new THREE.Mesh(new THREE.SphereGeometry(1.24,16,10),paint)
+   nose.scale.z=1.65;nose.position.z=27.85;fleet.add(nose)
+   const visor=new THREE.Mesh(new THREE.SphereGeometry(1,16,8),new THREE.MeshStandardMaterial({color:0x091b32,metalness:.7,roughness:.22}))
+   visor.position.set(0,.35,29);visor.scale.set(.93,.43,.83);fleet.add(visor)
+   for(const side of [-1,1]){
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.18,8,6),glass)
+    lamp.position.set(.56*side,-.27,29.52);fleet.add(lamp)
+   }
+  }
+  for(let k=0;k<4;k++){
+   const window=new THREE.Mesh(new THREE.BoxGeometry(2.45,.64,1.08),glass)
+   window.position.set(0,.15,i*8-2.2+k*1.45);fleet.add(window)
+  }
+ }
+ scene.add(fleet)
+ const water=new THREE.PlaneGeometry(1,1,50,16)
+ const wave=new THREE.Mesh(water,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.27}))
+ const pos=water.attributes.position,colors=new Float32Array(pos.count*3)
+ water.setAttribute('color',new THREE.BufferAttribute(colors,3))
+ wave.frustumCulled=false;scene.add(wave)
+ const sparks=new Float32Array(180*3),dustGeo=new THREE.BufferGeometry()
+ dustGeo.setAttribute('position',new THREE.BufferAttribute(sparks,3))
+ const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({size:.11,color:0xffdd84,transparent:true,opacity:.8,depthWrite:false}))
+ dust.frustumCulled=false;scene.add(dust)
+ const tints=[0x92b7db,0xd4eaff,0x63bccb,0xcd8769,0x5265a3,0xfab87b,0x326980,0x983f48,0x3c4083,0x8c5ccb].map(c=>new THREE.Color(c))
+ return (p,time,dt)=>{
+  fleet.visible=wave.visible=dust.visible=!!p
+  if(!p)return
+  const s=regionAt(p.dist),t=time/1000
+  scene.fog.color.lerp(tints[s],Math.min(1,dt*1.8))
+  const z=p.z-230+(p.dist*1.75+135)%300
+  fleet.position.set(trackCenterX(z)-railCount*2-6,trackCenterY(z)+9,z)
+  fleet.rotation.y=-Math.atan2(trackCenterX(z-5)-trackCenterX(z+5),10)
+  wave.visible=s===2||s===4||s===7||p.dist%1600<420
+  if(wave.visible){
+   for(let j=0;j<pos.count;j++){
+    const u=j%51/50,v=Math.floor(j/51)/16,zz=p.z+15-190*u
+    const a=zz*.055+t*2.35,crest=(.5+.5*Math.cos(a+.7*v))**2
+    const h=Math.sin(v*Math.PI/2)*crest*(s===2||s===4?17:9)+Math.sin(zz*.23+v*5+t)*.55
+    pos.setXYZ(j,trackCenterX(zz)+railCount*2+4+v*18-crest*v*v*v*12,trackCenterY(zz)-4+h,zz)
+    const foam=v>.83+.045*Math.sin(u*115+t)&&crest>.45
+    water.attributes.color.setXYZ(j,foam?1:s===7?.96:.01,foam?1:s===7?.15:.25+v*.45,foam?1:s===7?.02:.52+v*.35)
+   }
+   pos.needsUpdate=water.attributes.color.needsUpdate=true
+   water.computeVertexNormals()
+  }
+  dust.material.color.setHex(s===7?0xff8030:s===1?0xffffff:0xffde85)
+  for(let j=0;j<180;j++){
+   const zz=p.z-92+(j*37.31+t*(s===4?33:12))%90
+   sparks[j*3]=trackCenterX(zz)+(j%2?1:-1)*(3+(j*13.8)%29)
+   sparks[j*3+1]=trackCenterY(zz)+18-((j*7.13+t*(s===4?16:2))%18)
+   sparks[j*3+2]=zz
+  }
+  dustGeo.attributes.position.needsUpdate=true
+  for(const train of players){
+   const rig=train.mesh.userData
+   for(const w of rig.rotors)w.rotation.x=-train.dist/.34
+   for(const jet of rig.jets){
+    jet.scale.z=.16+Math.min(1,train.speed/58)*(.85+.13*Math.cos(t*28))
+    jet.material.color.setHex(train.fuel<20?0xff6027:train.magnetT?0xffdd48:0x52eeff)
+   }
+  }
+ }
+}
